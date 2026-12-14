@@ -10,12 +10,13 @@ def joint_pretrain(encoder, train, val, cfg, log=print):
     """Entraîne l'encodeur avec prédiction + régularisation. Renvoie le suivi des diagnostics."""
     reg = REGULARIZERS[cfg["regularizer"]]
     lam = 0.0 if cfg["regularizer"] == "none" else cfg["lambda_reg"]
-    predictor = Predictor(encoder.dim)
+    s, a, s_next = train
+    vs, va, vs_next = val
+    action_dim = a.shape[-1] if a.ndim > 1 else 1
+    predictor = Predictor(encoder.dim, action_dim=action_dim)
     params = list(encoder.parameters()) + list(predictor.parameters())
     opt = torch.optim.AdamW(params, lr=cfg["lr"], weight_decay=1e-4)
     steps, history = cfg["joint_steps"], []
-    s, a, s_next = train
-    vs, va, vs_next = val
     for step in range(1, steps + 1):
         i = torch.randint(len(s), (cfg["batch"],))
         z, z_next = encoder(s[i]), encoder(s_next[i])
@@ -40,7 +41,8 @@ def joint_pretrain(encoder, train, val, cfg, log=print):
 def fit_predictor(z, a, z_next, cfg, seed):
     """mu sur des représentations fixes ; cible = déplacement normalisé."""
     torch.manual_seed(seed)
-    predictor = Predictor(z.shape[1])
+    action_dim = a.shape[-1] if a.ndim > 1 else 1
+    predictor = Predictor(z.shape[1], action_dim=action_dim)
     delta = z_next - z
     predictor.scale.copy_(delta.std(0).pow(2).mean().sqrt().clamp(min=1e-8))
     target = delta / predictor.scale

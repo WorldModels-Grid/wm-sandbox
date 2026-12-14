@@ -1,22 +1,61 @@
-"""Simulateur seul : rho (risque relatif avec la moyenne exacte) en fonction de la loi et de h."""
-import json
+"""Run a simulator screening for one use case.
 
-import common  # noqa: F401
-import numpy as np
+Examples:
+    uv run python experiments/screen.py --usecase pendulum
+    uv run python experiments/screen.py --usecase boat
+"""
+from __future__ import annotations
 
-from core.counterfactual import transport
-from core.metrics import relative_risk
-from usecases.pendulum.data import paired
-from usecases.pendulum.simulator import LAWS, Pendulum
+import argparse
+import copy
+import importlib
 
-out = {}
-for law in LAWS:
-    out[law] = []
-    for h in (0.02, 0.1, 0.5, 1.0, 2.0):
-        d = paired(Pendulum(law, h=h, rk4_steps=200), 400, 256, np.random.default_rng(0))
-        cf = transport(d["y"], d["y"].mean(1, keepdims=True), d["y_alt"].mean(1, keepdims=True))
-        rho = relative_risk(cf, d["y_alt"])
-        out[law].append(dict(h=h, rho_theta=float(rho[0]), rho_omega=float(rho[1])))
-    print(f"{law:11s}", "  ".join(f"h={r['h']}: theta {r['rho_theta']:.2g} / omega {r['rho_omega']:.2g}" for r in out[law]))
-(common.ROOT / "results").mkdir(exist_ok=True)
-(common.ROOT / "results" / "screen.json").write_text(json.dumps(out, indent=2))
+import common
+import yaml
+
+
+USECASES = ("pendulum", "boat")
+CONFIGS = {
+    "pendulum": common.ROOT / "configs/config_pendulum.yaml",
+    "boat": common.ROOT / "configs/config_boat.yaml",
+}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--usecase", choices=USECASES, default="pendulum")
+    parser.add_argument("--config", type=str)
+    parser.add_argument("--seed", type=int, help="override the screening RNG seed")
+    parser.add_argument("--eval-parents", type=int)
+    parser.add_argument("--eval-disturbances", type=int)
+    args = parser.parse_args()
+
+    config_path = args.config or CONFIGS[args.usecase]
+    with open(config_path) as stream:
+        config = yaml.safe_load(stream)
+    config = copy.deepcopy(config)
+    settings = config.setdefault("screening", {})
+    for argument, key in ((args.seed, "seed"),
+                          (args.eval_parents, "eval_parents"),
+                          (args.eval_disturbances, "eval_disturbances")):
+        if argument is not None:
+            settings[key] = argument
+
+    module = importlib.import_module(f"usecases.{args.usecase}.screening")
+    context = common.start_run(args.usecase, "screening", config,
+                               module.STATE_NAMES, category="screening",
+                               metadata={"law_details": module.LAW_DETAILS})
+    log_path = context["run_dir"] / "logs" / "run.log"
+    with log_path.open("w") as stream:
+        def log(message=""):
+            print(message)
+            stream.write(f"{message}\n")
+            stream.flush()
+
+        payload = module.screen(config, log=log)
+    common.finish_screen(context, payload)
+    print(f"Artifact: {context['run_dir']}")
+
+
+if __name__ == "__main__":
+    main()

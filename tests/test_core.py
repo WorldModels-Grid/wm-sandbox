@@ -5,6 +5,7 @@ from core import diagnostics, regularizers
 from core.counterfactual import transport
 from core.metrics import relative_risk
 from core.predictor import Predictor
+from core.reporting import next_step_records, risk_records
 from usecases.pendulum.data import factual, paired
 from usecases.pendulum.simulator import LAWS, Pendulum
 
@@ -19,6 +20,28 @@ def test_predictor_accepts_scalar_action_batches():
     z = torch.randn(8, 2)
     a = torch.randn(8)
     assert predictor(z, a).shape == z.shape
+
+
+def test_predictor_accepts_multidimensional_action_batches():
+    predictor = Predictor(dim=4, action_dim=14)
+    z = torch.randn(8, 4)
+    context = torch.randn(8, 14)
+    assert predictor(z, context).shape == z.shape
+
+
+def test_reporting_uses_artifact_state_names():
+    payload = {
+        "config": {"simulator": {"law": "current", "h": 0.5},
+                   "encoder": "identity", "latent_dim": 4, "regularizer": "none"},
+        "state_names": ["x", "y", "vx", "vy"],
+        "resultats": [{
+            "seed": 0,
+            "risque_relatif": {"cf_apres_readout": [1.0, 2.0, 3.0, 4.0]},
+            "rapport_pas_suivant": [0.5, 0.6, 0.7, 0.8],
+        }],
+    }
+    assert [row["coordinate"] for row in risk_records(payload)] == ["x", "y", "vx", "vy"]
+    assert [row["coordinate"] for row in next_step_records(payload)] == ["x", "y", "vx", "vy"]
 
 
 def test_additive_world_is_exact():

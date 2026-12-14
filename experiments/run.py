@@ -1,6 +1,5 @@
 """JEPA sur le pendule. Ex. : python experiments/run.py --encoder mlp --regularizer none --law gain"""
 import argparse
-import json
 
 import common  # noqa: F401
 import numpy as np
@@ -12,7 +11,7 @@ from core.counterfactual import transport
 from core.metrics import relative_risk
 from usecases.pendulum.data import factual, paired
 from usecases.pendulum.encoders import make_encoder
-from usecases.pendulum.simulator import LAWS, Pendulum
+from usecases.pendulum.simulator import LAW_DETAILS, LAWS, Pendulum
 
 
 def tensors(arrays):
@@ -20,7 +19,7 @@ def tensors(arrays):
     return s, a[:, None], s_next
 
 
-def run_seed(cfg, seed):
+def run_seed(cfg, seed, log=print):
     torch.manual_seed(seed)
     sim = Pendulum(**cfg["simulator"])
     rng = np.random.default_rng(1000 + seed)
@@ -30,7 +29,7 @@ def run_seed(cfg, seed):
 
     history = []
     if encoder.trainable:
-        history = train.joint_pretrain(encoder, data_train, data_val, {**cfg, **cfg["train"]})
+        history = train.joint_pretrain(encoder, data_train, data_val, {**cfg, **cfg["train"]}, log=log)
     encoder.requires_grad_(False)
 
     s, a, s_next = data_train
@@ -92,19 +91,28 @@ def main():
     name = f"{cfg['simulator']['law']}_h{cfg['simulator']['h']}_{cfg['encoder']}"
     if cfg["encoder"] == "mlp":
         name += f"{cfg['latent_dim']}_{cfg['regularizer']}"
-    results = []
-    for seed in cfg["seeds"]:
-        print(f"[{name}] graine {seed}")
-        results.append(run_seed(cfg, seed))
+    context = common.start_run(
+        "pendulum", name, cfg, Pendulum.state_names,
+        metadata={"law_details": LAW_DETAILS, "selected_law": cfg["simulator"]["law"]},
+    )
+    log_path = context["run_dir"] / "logs" / "run.log"
+    with log_path.open("w") as stream:
+        def log(message=""):
+            print(message)
+            stream.write(f"{message}\n")
+            stream.flush()
 
-    print(f"\n{name} : risque relatif (theta / omega), moyenne des graines, plus petit = mieux")
-    for method in results[0]["risque_relatif"]:
-        r = np.array([x["risque_relatif"][method] for x in results])
-        print(f"  {method:22s} {r[:, 0].mean():10.3g} / {r[:, 1].mean():10.3g}   "
-              f"(max graines {r[:, 0].max():.3g} / {r[:, 1].max():.3g})")
-    out = common.ROOT / "results"
-    out.mkdir(exist_ok=True)
-    (out / f"{name}.json").write_text(json.dumps(dict(config=cfg, resultats=results), indent=2))
+        results = []
+        for seed in cfg["seeds"]:
+            log(f"[{name}] graine {seed}")
+            results.append(run_seed(cfg, seed, log=log))
+
+        log(f"\n{name} : risque relatif (theta / omega), moyenne des graines, plus petit = mieux")
+        for method in results[0]["risque_relatif"]:
+            r = np.array([x["risque_relatif"][method] for x in results])
+            log(f"  {method:22s} {r[:, 0].mean():10.3g} / {r[:, 1].mean():10.3g}   "
+                f"(max graines {r[:, 0].max():.3g} / {r[:, 1].max():.3g})")
+    common.finish_run(context, results)
 
 
 if __name__ == "__main__":

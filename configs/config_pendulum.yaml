@@ -1,6 +1,15 @@
 simulator:
   law: additive        # additive | gain | saturation | damping
   h: 0.5
+
+screening:
+  laws: [additive, gain, saturation, damping]
+  h: [0.02, 0.1, 0.5, 1.0, 2.0]
+  rk4_steps: 200
+  eval_parents: 400
+  eval_disturbances: 256
+  seed: 0
+
 encoder: identity      # identity | mlp
 latent_dim: 4          # ignoré avec identity
 regularizer: sigreg    # sigreg | vicreg | none
