@@ -1,5 +1,11 @@
 # Individual Counterfactuals with a JEPA
 
+<div class="wm-hero" markdown>
+
+![World Models Sandbox](wm-sandbox.jpeg)
+
+</div>
+
 This project is a reusable research sandbox for studying individual
 counterfactuals with simulated environments.
 
