@@ -8,10 +8,26 @@ $$
 = -\sin(\theta) - 0.2\,c\,\dot{\theta} + u
 $$
 
+Here $\theta$ is the angle and $\omega = \dot{\theta}$ is the angular
+velocity. The simulator integrates the equivalent first-order system:
+
+$$
+\dot{\theta} = \omega,
+\qquad
+\dot{\omega} = -\sin(\theta) - 0.2\,c\,\omega + u
+$$
+
+In this formulation, $\ddot{\theta}=\dot{\omega}$ is the angular
+acceleration, $-\sin(\theta)$ is gravity, $-0.2\,c\,\omega$ is friction,
+and $u$ is the command. The simulator state is therefore
+$s=(\theta,\omega)$, and a transition goes from
+$(\theta_t,\omega_t)$ to $(\theta_{t+h},\omega_{t+h})$ while $u$ and $c$
+remain constant during the transition.
+
 ## Numerical integration
 
 Transitions are integrated with RK4, the **fourth-order Runge--Kutta
-method**, during a step of length `h`. RK4 is a numerical method for solving
+method**, over a transition duration `h`. RK4 is a numerical method for solving
 ordinary differential equations. At each substep, it evaluates four estimates
 of the derivative, $k_1$, $k_2$, $k_3$, and $k_4$, and combines them as:
 
@@ -49,8 +65,8 @@ evaluation, the factual and alternative actions use the same sampled
 The main parameters are defined in [configs/config_pendulum.yaml](https://github.com/WorldModels-Grid/wm-sandbox/blob/main/configs/config_pendulum.yaml):
 
 - `law`: one of the four perturbation laws;
-- `h`: integration-step length;
-- `rk4_steps`: number of RK4 substeps used by a screening;
+- `h`: duration of one simulator transition;
+- `rk4_steps`: number of RK4 substeps used within that transition;
 - `theta_max`, `omega_max`: state-sampling bounds;
 - `action_max`, `disturbance_max`: action and perturbation ranges.
 

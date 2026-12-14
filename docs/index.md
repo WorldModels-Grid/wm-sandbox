@@ -60,7 +60,9 @@ Install the documentation dependency group and start the local server:
 
 ```bash
 uv sync --group docs
-uv run mkdocs serve
+uv run mkdocs build --strict
+uv run mkdocs serve --dev-addr 127.0.0.1:8001
 ```
 
-The site is then available at `http://127.0.0.1:8000/`.
+The site is then available at `http://127.0.0.1:8001/`. The server reloads
+automatically when a Markdown file changes.

@@ -131,9 +131,30 @@ not sufficient to rule out collapse, because the probe standardizes its input.
 
 ## Learned runs
 
+The generic learned runner is selected by use case:
+
+```bash
+uv run python experiments/run.py --usecase pendulum
+uv run python experiments/run.py --usecase boat
+```
+
+`experiments/run.py` owns the common lifecycle: configuration loading, CLI
+overrides, seed iteration, logging, manifests, summaries, and artifact
+writing. Each use case provides an experiment adapter under
+`src/usecases/<name>/experiment.py` for its data shapes, simulator parameters,
+evaluation logic, and result summary. This keeps the runner generic without
+forcing the pendulum and boat to share their domain-specific data handling.
+
 The learned pipeline can train an encoder and then fit the predictor `mu`.
 The identity encoder provides a direct state-space baseline. MLP runs can use
 SIGReg, VICReg, or no regularization.
+
+The runner exposes `--device auto|cpu|cuda`. With the default `auto`, training
+uses CUDA when PyTorch detects a compatible GPU and otherwise falls back to the
+CPU. An explicit `--device cuda` request fails if CUDA is unavailable, so an
+accidental CPU run is not hidden. The selected device is recorded in the run
+manifest, while simulator generation and final NumPy evaluation remain on the
+CPU.
 
 Each run is stored under `artifacts/<usecase>/runs/` with:
 
@@ -144,9 +165,64 @@ seeds/              per-seed results
 logs/run.log        console and training output
 ```
 
+Training checkpoints are stored in each `seeds/seed_*.json` under `suivi` and
+aggregated in `summary.json` under `training`. The tracked metrics include:
+
+- `train_loss` and `val_loss` for the joint encoder/predictor stage;
+- `train_prediction_loss` and `val_prediction_loss`;
+- `train_regularization_loss` and `val_regularization_loss`;
+- `std_min`, `rang_effectif`, and `r2_sonde` for representation diagnostics;
+- `train_loss` and `val_loss` for the frozen-encoder predictor stage.
+
+The final evaluation remains separate from training and validation. It reports
+relative risks for the counterfactual methods on an independent paired set.
+
+### Batch and memory management
+
+Simulator data is generated as CPU tensors. The training engine wraps the
+training and validation tensors in bounded `DataLoader` instances and moves
+only the current batch to the selected device. Encoded representations and
+evaluation predictions are also produced in batches and kept on the CPU after
+inference. This avoids placing the complete dataset on the GPU.
+
+The reference `run_all.sh` matrix runs configurations sequentially, so two
+experiments do not compete for the same GPU or duplicate their working memory.
+The default loader uses `batch=256`, `num_workers=0`, and pinned memory only for
+CUDA runs. A larger dataset therefore increases CPU memory, but not the amount
+of training data resident on the GPU at once.
+
+At each checkpoint, the JSON history and TensorBoard include `ram_rss_mb` and,
+for CUDA runs, `gpu_allocated_mb`, `gpu_reserved_mb`,
+`gpu_peak_allocated_mb`, and `gpu_peak_reserved_mb`. The peak counters are
+reset at the beginning of each seed. Use `nvidia-smi` and `free -h` to inspect
+the host and device from outside the process.
+
 The manifest contains the use-case configuration. When a simulator exposes a
 law catalog, it is stored in `law_details`; learned runs also record the
 `selected_law`.
+
+### TensorBoard monitoring
+
+The generic runner writes TensorBoard event files in a separate directory for
+each seed:
+
+```text
+artifacts/<usecase>/runs/<run_id>/tensorboard/seed_<seed>/
+└── events.out.tfevents....
+```
+
+The events include training and validation losses, regularization terms,
+latent spread and rank diagnostics, probe scores, latent histograms, and
+validation embeddings. Start TensorBoard with:
+
+```bash
+uv run tensorboard --logdir artifacts/pendulum/runs
+```
+
+The `--no-tensorboard` option disables event generation for lightweight runs.
+TensorBoard is an experiment adapter; the core training engine only emits
+framework-neutral checkpoint events. JSON metrics remain available for reports
+and notebooks.
 
 ## Simulator screenings
 

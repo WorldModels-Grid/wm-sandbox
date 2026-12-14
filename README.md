@@ -91,30 +91,70 @@ The use-case-specific documentation is kept separately:
 To preview the documentation locally:
 
     uv sync --group docs
-    uv run mkdocs serve
+    uv run mkdocs build --strict
+    uv run mkdocs serve --dev-addr 127.0.0.1:8001
 
-Then open <http://127.0.0.1:8000/>. The server reloads automatically when a
+Then open <http://127.0.0.1:8001/>. The server reloads automatically when a
 Markdown file changes.
 
 ## Learned experiments
 
 The learned experiment commands are:
 
-    uv run python experiments/run.py                             # default config (identity)
-    uv run python experiments/run.py --encoder mlp               # JEPA + SIGReg
-    uv run python experiments/run.py --encoder mlp --regularizer none   # collapse baseline
-    uv run python experiments/run_boat.py --encoder identity     # boat use case
-    uv run python experiments/run_boat.py --encoder mlp --regularizer sigreg
+    uv run python experiments/run.py --usecase pendulum                  # default config (identity)
+    uv run python experiments/run.py --usecase pendulum --encoder mlp    # JEPA + SIGReg
+    uv run python experiments/run.py --usecase pendulum --encoder mlp --regularizer none
+    uv run python experiments/run.py --usecase boat --encoder identity   # boat use case
+    uv run python experiments/run.py --usecase boat --encoder mlp --regularizer sigreg
     uv run sh experiments/run_all.sh                             # all configurations (Unix shell)
 
-The learned runners accept command-line overrides for the simulator law,
-integration step, encoder, latent dimension, regularizer, history, and random
-seeds. `run_all.sh` runs the pendulum reference matrix; the boat runner can be
-invoked directly with `run_boat.py`.
+The generic learned runner accepts `--usecase pendulum` or `--usecase boat`
+alongside the shared options and use-case-specific simulator overrides.
+The `--device` option accepts `auto`, `cpu`, or `cuda`; `auto` selects CUDA
+when PyTorch detects a compatible GPU and otherwise uses the CPU. The selected
+device is recorded in the run manifest.
+
+Training events are written for TensorBoard by default. To inspect the runs:
+
+    uv run tensorboard --logdir artifacts/pendulum/runs
+
+Use `--no-tensorboard` for a lightweight run without event files.
+
+To force GPU training:
+
+    uv run python experiments/run.py --usecase pendulum \
+      --encoder mlp --regularizer sigreg --device cuda
+
+When several GPUs are available, select the physical device with
+`CUDA_VISIBLE_DEVICES`. The indices are those shown by `nvidia-smi`:
+
+    nvidia-smi
+    CUDA_VISIBLE_DEVICES=2 uv run python experiments/run.py \
+      --usecase pendulum --encoder mlp --regularizer sigreg --device cuda
+
+Inside the process, the selected physical device is exposed as `cuda:0`.
+This also works for the boat use case. The runner currently accepts `cuda`
+as its device value; `CUDA_VISIBLE_DEVICES` is the way to select a specific
+GPU.
+
+To check CUDA availability in the current environment:
+
+    uv run python -c "import torch; print(torch.cuda.is_available())"
 
 Every execution creates a timestamped and hashed directory under
 `artifacts/<usecase>/`. Learned runs use `runs/`; screenings use `screening/`.
 The `artifacts/` directory is generated and ignored by Git.
+
+Training datasets stay in CPU memory and are transferred to the selected
+device batch by batch through a bounded `DataLoader`. This keeps the complete
+dataset out of GPU memory. RAM and, when applicable, CUDA allocation metrics
+are recorded at every training checkpoint and exposed in TensorBoard under the
+corresponding training stage.
+
+For learned runs, per-step training and validation metrics are stored in the
+`suivi` field of each per-seed JSON file and aggregated under `training` in
+`summary.json`. TensorBoard event files are written to
+`artifacts/<usecase>/runs/<run_id>/tensorboard/seed_<seed>/`.
 
 ## License
 
@@ -181,16 +221,26 @@ Open it with:
       counterfactual.py       counterfactual transport
       predictor.py            mu(z, a) model
       regularizers.py         SIGReg, VICReg, and no regularization
-      train.py                joint pretraining and mu fitting
+      training/               generic training engine and event system
+        batches.py            bounded DataLoader and batch inference helpers
+        engine.py             training loops
+        events.py             checkpoint events and observers
+        memory.py             RAM and CUDA memory snapshots
+      train.py                training facade
       diagnostics.py          probing and collapse diagnostics
       metrics.py              relative-risk metrics
       reporting.py            artifact loading and tabular reporting
       screening.py            parameter-grid screening orchestration
-    src/usecases/<name>/      simulator, data, encoders, and screening logic
+    src/usecases/<name>/      simulator, data, encoders, screening, experiment
       pendulum/               reference pendulum implementation
       boat/                   reference boat implementation
     configs/                  YAML configurations for the use cases
     experiments/              reproducible command-line entry points
+      run.py                  generic learned runner
+      tracking.py             TensorBoard observer
+      common.py               artifact lifecycle helpers
+      screen.py               simulator screenings
+      run_all.sh              sequential reference experiment matrix
     notebooks/                result exploration
     docs/                     generic and use-case documentation
     tests/                    unit and integration tests
@@ -206,9 +256,11 @@ To add a new use case:
    `src/core/interfaces.py`.
 2. Add the simulator data, encoder, and learned runner under
    `src/usecases/<name>/` and `experiments/`.
-3. Add `src/usecases/<name>/screening.py` with a
+3. Add `src/usecases/<name>/experiment.py` with the generic experiment adapter
+   interface used by `experiments/run.py`.
+4. Add `src/usecases/<name>/screening.py` with a
    `screen(config, log=...)` function and a `STATE_NAMES` declaration.
-4. Add its YAML path to `experiments/screen.py` and add focused tests.
+5. Add its YAML path to the runner registries and add focused tests.
 
 The reusable core remains use-case agnostic: it enumerates parameter grids and
 converts scalar/vector metrics into labeled rows. Use-case modules own
