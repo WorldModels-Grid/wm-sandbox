@@ -224,6 +224,31 @@ TensorBoard is an experiment adapter; the core training engine only emits
 framework-neutral checkpoint events. JSON metrics remain available for reports
 and notebooks.
 
+### Local scheduler
+
+The repository also provides a lightweight local scheduler for serializing or
+resource-aware experiment execution. It uses SQLite as a control plane only:
+job commands, states, resource requirements, and log paths are persisted, but
+simulation tensors are never stored in the database.
+
+Start it in one terminal and submit commands from another:
+
+```bash
+uv run python scheduler.py start
+uv run python scheduler.py submit --gpu 0 --cpus 4 -- \
+  python experiments/run.py --usecase pendulum \
+  --encoder mlp --regularizer sigreg --seeds 0
+```
+
+Use `--gpu none` for CPU-only jobs. The scheduler reserves GPUs exclusively,
+tracks `pending`, `running`, `completed`, `failed`, and `cancelled` states,
+captures per-job logs, and supports the `jobs`, `resources`, `cancel`,
+`shutdown`, and `maintenance` commands. `shutdown` cancels pending jobs and
+gives running jobs a grace period before forcefully terminating them.
+`start --once` drains the pending queue and exits.
+The queue is local to the scheduler process; the current implementation runs
+commands as subprocesses on the same host.
+
 ## Simulator screenings
 
 Screenings evaluate a simulator without training an encoder or predictor.

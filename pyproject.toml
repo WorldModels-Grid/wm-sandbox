@@ -5,7 +5,7 @@ description = "Reusable individual-counterfactual JEPA core with simulator use c
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.12"
-dependencies = ["numpy", "pyyaml", "torch"]
+dependencies = ["numpy", "psutil", "pyyaml", "torch"]
 
 [build-system]
 requires = ["setuptools>=68"]
