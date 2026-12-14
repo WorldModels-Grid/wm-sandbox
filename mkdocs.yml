@@ -55,6 +55,7 @@ nav:
   - Pipeline:
       - Overview: pipeline.md
       - Individual counterfactuals: counterfactual.md
+      - Local scheduler: scheduler.md
   - Use cases:
       - Pendulum: usecases/pendulum.md
       - Boat: usecases/boat.md
