@@ -1,6 +1,7 @@
 # Individual counterfactuals
 
-Notation follows Balestriero, LeCun, and Varaku
+Notation follows Randall Balestriero, Yann LeCun, and Kerda Varaku in
+[*Counterfactual World Models: JEPAs That Reason About “What If”*]
 ([arXiv:2611.24778](https://arxiv.org/abs/2611.24778)). The terms *effective
 command* and the map `g` are introduced here to compare the simulator laws;
 they are not terms from the paper.
@@ -108,3 +109,16 @@ The estimate is generally more reliable when:
 These are guidelines, not guarantees. An additive disturbance is only
 approximately exact when $G$ is nonlinear, as for the pendulum, and the
 saturation law can still give good results in this simulator.
+
+## Reference
+
+```bibtex
+@article{balestriero2026counterfactual,
+  title         = {Counterfactual World Models: JEPAs That Reason About "What If"},
+  author        = {Balestriero, Randall and LeCun, Yann and Varaku, Kerda},
+  year          = {2026},
+  eprint        = {2611.24778},
+  archivePrefix = {arXiv},
+  url           = {https://arxiv.org/abs/2611.24778}
+}
+```

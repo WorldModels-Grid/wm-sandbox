@@ -14,15 +14,17 @@
   <a href="https://github.com/WorldModels-Grid/wm-sandbox/actions">GitHub Actions</a>
 </p>
 
+[![Documentation](https://img.shields.io/badge/docs-online-76c7dc)](https://worldmodels-grid.github.io/wm-sandbox/)
+[![Docs build](https://github.com/WorldModels-Grid/wm-sandbox/actions/workflows/docs.yml/badge.svg)](https://github.com/WorldModels-Grid/wm-sandbox/actions/workflows/docs.yml)
+[![Python](https://img.shields.io/badge/python-3.12%2B-17324f)](https://www.python.org/)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-f2c85b.svg)](LICENSE)
+
 ## Overview
 
-Independent implementation of the counterfactual rule proposed by Balestriero, LeCun, and Varaku:
+Independent implementation of the counterfactual rule proposed by
+[Randall Balestriero, Yann LeCun, and Kerda Varaku](https://arxiv.org/abs/2611.24778):
 
-$$
-\mathrm{cf} = \mathrm{observation}
-+ \mu(z, a_{\mathrm{alternative}})
-- \mu(z, a_{\mathrm{factual}})
-$$
+$\mathrm{cf} = \mathrm{observation} + \mu(z, a_{\mathrm{alternative}}) - \mu(z, a_{\mathrm{factual}})$
 
 This repository is a reusable research sandbox rather than a pendulum-specific
 application. The `core` package implements the counterfactual rule
@@ -113,6 +115,29 @@ invoked directly with `run_boat.py`.
 Every execution creates a timestamped and hashed directory under
 `artifacts/<usecase>/`. Learned runs use `runs/`; screenings use `screening/`.
 The `artifacts/` directory is generated and ignored by Git.
+
+## License
+
+This project is licensed under the GNU General Public License, version 3
+(GPL-3.0-only). See [LICENSE](LICENSE) for the complete license text.
+
+## Citation
+
+This project builds on:
+
+> Randall Balestriero, Yann LeCun, and Kerda Varaku. “Counterfactual World
+> Models: JEPAs That Reason About ‘What If’.” arXiv:2611.24778, 2026.
+
+```bibtex
+@article{balestriero2026counterfactual,
+  title         = {Counterfactual World Models: JEPAs That Reason About "What If"},
+  author        = {Balestriero, Randall and LeCun, Yann and Varaku, Kerda},
+  year          = {2026},
+  eprint        = {2611.24778},
+  archivePrefix = {arXiv},
+  url           = {https://arxiv.org/abs/2611.24778}
+}
+```
 
 The generic screening grid, output normalization, and artifact format are
 described in [docs/pipeline.md](docs/pipeline.md). Use `--config` to provide
