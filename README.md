@@ -67,6 +67,12 @@ The use-case-specific documentation is kept separately:
 - [Boat](docs/usecases/boat.md): hidden current, memory, spatial rotation,
   walls, and history.
 
+The documentation is published at
+<https://worldmodels-grid.github.io/wm-sandbox/>. To preview it locally:
+
+    uv sync --group docs
+    uv run mkdocs serve
+
 ## Learned experiments
 
 The learned experiment commands are:

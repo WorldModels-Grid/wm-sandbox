@@ -37,7 +37,7 @@ evaluation, the factual and alternative actions use the same current `w`.
 
 ## Configuration
 
-The main parameters are defined in [configs/config_boat.yaml](../../configs/config_boat.yaml):
+The main parameters are defined in [configs/config_boat.yaml](https://github.com/WorldModels-Grid/wm-sandbox/blob/main/configs/config_boat.yaml):
 
 - `law`: `current` or `gain`;
 - `rho`: temporal memory of the current, from `0` to `1`;
@@ -50,4 +50,4 @@ The simulator screening varies `law`, `rho`, `kappa`, and `wall`. The hidden
 current is not returned by the data-generation functions; the predictor must
 use the observed history when history is enabled.
 
-For direct simulator inspection, see [notebooks/03_inspect_boat.ipynb](../../notebooks/03_inspect_boat.ipynb).
+For direct simulator inspection, see [notebooks/03_inspect_boat.ipynb](https://github.com/WorldModels-Grid/wm-sandbox/blob/main/notebooks/03_inspect_boat.ipynb).

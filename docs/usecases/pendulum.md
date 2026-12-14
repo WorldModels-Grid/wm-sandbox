@@ -25,7 +25,7 @@ The total transition interval `h` is divided into `rk4_steps` smaller
 substeps, with $\Delta t = h / \texttt{rk4\_steps}$. Using several substeps
 improves numerical accuracy, especially for the nonlinear pendulum dynamics.
 The implementation is in
-[`src/usecases/pendulum/simulator.py`](../../src/usecases/pendulum/simulator.py:62).
+[`src/usecases/pendulum/simulator.py`](https://github.com/WorldModels-Grid/wm-sandbox/blob/main/src/usecases/pendulum/simulator.py#L62).
 
 ## Perturbation laws
 
@@ -46,7 +46,7 @@ evaluation, the factual and alternative actions use the same sampled
 
 ## Configuration
 
-The main parameters are defined in [configs/config_pendulum.yaml](../../configs/config_pendulum.yaml):
+The main parameters are defined in [configs/config_pendulum.yaml](https://github.com/WorldModels-Grid/wm-sandbox/blob/main/configs/config_pendulum.yaml):
 
 - `law`: one of the four perturbation laws;
 - `h`: integration-step length;
@@ -88,4 +88,4 @@ standardizes `z`. Monitor both the minimum standard deviation and effective
 rank. With the current untuned VICReg weights, the four dimensions are almost
 redundant.
 
-For direct simulator inspection, see [notebooks/02_inspect_pendulum.ipynb](../../notebooks/02_inspect_pendulum.ipynb).
+For direct simulator inspection, see [notebooks/02_inspect_pendulum.ipynb](https://github.com/WorldModels-Grid/wm-sandbox/blob/main/notebooks/02_inspect_pendulum.ipynb).

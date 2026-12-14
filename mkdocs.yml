@@ -1,0 +1,54 @@
+site_name: Individual Counterfactuals with a JEPA
+site_description: Documentation for the individual-counterfactual JEPA pipeline
+site_url: https://worldmodels-grid.github.io/wm-sandbox/
+repo_name: WorldModels-Grid/wm-sandbox
+repo_url: https://github.com/WorldModels-Grid/wm-sandbox
+
+theme:
+  name: material
+  language: en
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.expand
+    - search.highlight
+    - search.share
+    - content.code.copy
+    - content.action.edit
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/weather-night
+        name: Switch to light mode
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.arithmatex:
+      generic: true
+
+extra_javascript:
+  - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
+
+nav:
+  - Home: index.md
+  - Pipeline:
+      - Overview: pipeline.md
+      - Individual counterfactuals: counterfactual.md
+  - Use cases:
+      - Pendulum: usecases/pendulum.md
+      - Boat: usecases/boat.md

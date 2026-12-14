@@ -57,9 +57,9 @@ Regularization is applied during joint encoder/predictor pre-training. Its
 shared objective is to prevent the latent representation from collapsing to a
 constant or to a set of redundant dimensions.
 
-The implementation is in [`src/core/regularizers.py`](../src/core/regularizers.py),
+The implementation is in [`src/core/regularizers.py`](https://github.com/WorldModels-Grid/wm-sandbox/blob/main/src/core/regularizers.py),
 and it is combined with the prediction loss in
-[`src/core/train.py`](../src/core/train.py:11):
+[`src/core/train.py`](https://github.com/WorldModels-Grid/wm-sandbox/blob/main/src/core/train.py#L11):
 
 $$
 \mathcal{L}
@@ -73,7 +73,7 @@ The default value is `lambda_reg: 0.05` in the use-case configurations. With
 
 ### SIGReg
 
-`sigreg` is implemented in [`src/core/regularizers.py`](../src/core/regularizers.py:5).
+`sigreg` is implemented in [`src/core/regularizers.py`](https://github.com/WorldModels-Grid/wm-sandbox/blob/main/src/core/regularizers.py#L5).
 It draws random normalized directions and projects the latent representation
 onto them. The distribution of each projection is compared with a standard
 normal distribution through its empirical characteristic function.
@@ -85,7 +85,7 @@ an Epps--Pulley-style integrated error.
 
 ### VICReg
 
-`vicreg` is implemented in [`src/core/regularizers.py`](../src/core/regularizers.py:16).
+`vicreg` is implemented in [`src/core/regularizers.py`](https://github.com/WorldModels-Grid/wm-sandbox/blob/main/src/core/regularizers.py#L16).
 The code first centers the batch, then combines a variance floor with an
 off-diagonal covariance penalty:
 
@@ -120,11 +120,11 @@ The available choices are:
 | `none` | `regularizers.none` | unregularized baseline |
 
 The choice is read from `regularizer` and the weight from `lambda_reg`, for
-example in [`configs/config_pendulum.yaml`](../configs/config_pendulum.yaml:15)
-or [`configs/config_boat.yaml`](../configs/config_boat.yaml:21).
+example in [`configs/config_pendulum.yaml`](https://github.com/WorldModels-Grid/wm-sandbox/blob/main/configs/config_pendulum.yaml#L15)
+or [`configs/config_boat.yaml`](https://github.com/WorldModels-Grid/wm-sandbox/blob/main/configs/config_boat.yaml#L21).
 
 Training diagnostics are collected in
-[`src/core/diagnostics.py`](../src/core/diagnostics.py). In particular,
+[`src/core/diagnostics.py`](https://github.com/WorldModels-Grid/wm-sandbox/blob/main/src/core/diagnostics.py). In particular,
 `std_min` detects low variance in at least one dimension and `rang_effectif`
 measures how many non-redundant dimensions remain. A high probe $R^2$ alone is
 not sufficient to rule out collapse, because the probe standardizes its input.

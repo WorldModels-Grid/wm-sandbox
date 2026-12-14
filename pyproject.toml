@@ -12,6 +12,7 @@ build-backend = "setuptools.build_meta"
 
 [dependency-groups]
 dev = ["pytest", "jupyter", "pandas", "matplotlib"]
+docs = ["mkdocs-material>=9.5,<10"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
