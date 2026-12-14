@@ -9,12 +9,5 @@ window.MathJax = {
   options: {
     ignoreHtmlClass: ".*|",
     processHtmlClass: "arithmatex"
-  },
-  startup: {
-    typeset: false
   }
 };
-
-document$.subscribe(() => {
-  MathJax.typesetPromise();
-});
