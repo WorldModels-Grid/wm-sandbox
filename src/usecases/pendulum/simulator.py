@@ -10,6 +10,40 @@ LAWS = {  # loi -> (u, c) en fonction de l'action a et de la perturbation e
     "damping": lambda a, e: (a, 1 + 1.5 * e),
 }
 
+# Catalogue lisible et sérialisable des lois.  Il est utilisé par les
+# artefacts de screening et les manifests afin qu'un nom de loi ne soit pas
+# la seule information conservée par la pipeline.
+LAW_DETAILS = {
+    "additive": {
+        "label": "Additive perturbation",
+        "equation": "u = a + ε, c = 1",
+        "command_map_latex": r"u = a + \varepsilon,\quad c = 1",
+        "description": "The perturbation ε is added directly to the command.",
+        "disturbance": "ε ~ Uniform(-disturbance_max, disturbance_max)",
+    },
+    "gain": {
+        "label": "Multiplicative gain",
+        "equation": "u = a(1 + ε), c = 1",
+        "command_map_latex": r"u = a(1 + \varepsilon),\quad c = 1",
+        "description": "The perturbation changes the command amplitude proportionally.",
+        "disturbance": "ε ~ Uniform(-disturbance_max, disturbance_max)",
+    },
+    "saturation": {
+        "label": "Saturated command",
+        "equation": "u = 1.2 tanh((a + ε) / 1.2), c = 1",
+        "command_map_latex": r"u = 1.2\,\tanh\!\left(\frac{a + \varepsilon}{1.2}\right),\quad c = 1",
+        "description": "The perturbed command is bounded by a smooth tanh saturation.",
+        "disturbance": "ε ~ Uniform(-disturbance_max, disturbance_max)",
+    },
+    "damping": {
+        "label": "Perturbed damping",
+        "equation": "u = a, c = 1 + 1.5ε",
+        "command_map_latex": r"u = a,\quad c = 1 + 1.5\,\varepsilon",
+        "description": "The perturbation acts on damping rather than directly on the command.",
+        "disturbance": "ε ~ Uniform(-disturbance_max, disturbance_max)",
+    },
+}
+
 
 class Pendulum(Simulator):
     state_names = ("theta", "omega")
