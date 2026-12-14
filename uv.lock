@@ -3098,6 +3098,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "numpy" },
+    { name = "psutil" },
     { name = "pyyaml" },
     { name = "torch" },
 ]
@@ -3117,6 +3118,7 @@ docs = [
 [package.metadata]
 requires-dist = [
     { name = "numpy" },
+    { name = "psutil" },
     { name = "pyyaml" },
     { name = "torch" },
 ]
