@@ -3,8 +3,7 @@
 Independent implementation of the counterfactual rule proposed by Balestriero, LeCun, and Varaku:
 
 $$
-\mathrm{cf}
-= \mathrm{observation}
+\mathrm{cf} = \mathrm{observation}
 + \mu(z, a_{\mathrm{alternative}})
 - \mu(z, a_{\mathrm{factual}})
 $$
