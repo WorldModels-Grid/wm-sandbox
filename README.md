@@ -1,4 +1,20 @@
-# Individual Counterfactuals with a JEPA
+<p align="center">
+  <img src="docs/wm-sandbox.jpeg" alt="World Models Sandbox" width="360">
+</p>
+
+<h1 align="center">Individual Counterfactuals with a JEPA</h1>
+
+<p align="center">
+  A reusable research sandbox for counterfactual world models.
+</p>
+
+<p align="center">
+  <a href="https://worldmodels-grid.github.io/wm-sandbox/">Documentation</a>
+  ·
+  <a href="https://github.com/WorldModels-Grid/wm-sandbox/actions">GitHub Actions</a>
+</p>
+
+## Overview
 
 Independent implementation of the counterfactual rule proposed by Balestriero, LeCun, and Varaku:
 
