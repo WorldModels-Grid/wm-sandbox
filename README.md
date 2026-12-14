@@ -2,11 +2,19 @@
 
 Independent implementation of the counterfactual rule proposed by Balestriero, LeCun, and Varaku:
 
-```text
-cf = observation + mu(z, alternative_action) - mu(z, factual_action)
-```
+$$
+\mathrm{cf}
+= \mathrm{observation}
++ \mu(z, a_{\mathrm{alternative}})
+- \mu(z, a_{\mathrm{factual}})
+$$
 
-The reusable `core` package implements this rule independently of any specific world. The pendulum is currently the reference use case, using either an identity encoder or an MLP encoder trained with SIGReg or VICReg. The paper uses pretrained and frozen encoders; training the MLP encoder is therefore an experimental extension.
+This repository is a reusable research sandbox rather than a pendulum-specific
+application. The `core` package implements the counterfactual rule
+independently of any world; pendulum and boat are reference use cases used to
+exercise the same interfaces. The paper uses pretrained and frozen encoders;
+training an MLP encoder with SIGReg or VICReg is therefore an experimental
+extension.
 
 ## Installation (uv)
 
@@ -25,14 +33,95 @@ After changing `pyproject.toml`, regenerate the lockfile and environment with:
 ## Running the project
 
     uv run pytest -q
-    uv run python experiments/screen.py                          # simulator only
+
+### Simulator screenings
+
+Screenings evaluate the simulator without training an encoder or predictor.
+They enumerate the factors declared in the selected YAML file and measure the
+exact-mean counterfactual correction:
+
+    uv run python experiments/screen.py --usecase pendulum        # pendulum simulator screening
+    uv run python experiments/screen.py --usecase boat            # boat simulator screening
+
+The default grids are defined under `screening` in
+`configs/config_pendulum.yaml` and `configs/config_boat.yaml`. A smaller run
+is useful for checking a new use case or configuration:
+
+    uv run python experiments/screen.py --usecase boat \
+      --eval-parents 20 --eval-disturbances 32
+
+## Documentation
+
+The generic pipeline, terminology, evaluation protocol, and artifact format
+are described in [docs/pipeline.md](docs/pipeline.md).
+
+That page also documents the SIGReg and VICReg objectives, their configuration,
+and their implementation in the core training code.
+
+The mathematical formulation of individual counterfactuals is described in
+[docs/counterfactual.md](docs/counterfactual.md).
+
+The use-case-specific documentation is kept separately:
+
+- [Pendulum](docs/usecases/pendulum.md): dynamics, perturbation laws, RK4,
+  and reference results;
+- [Boat](docs/usecases/boat.md): hidden current, memory, spatial rotation,
+  walls, and history.
+
+## Learned experiments
+
+The learned experiment commands are:
+
     uv run python experiments/run.py                             # default config (identity)
     uv run python experiments/run.py --encoder mlp               # JEPA + SIGReg
     uv run python experiments/run.py --encoder mlp --regularizer none   # collapse baseline
+    uv run python experiments/run_boat.py --encoder identity     # boat use case
+    uv run python experiments/run_boat.py --encoder mlp --regularizer sigreg
     uv run sh experiments/run_all.sh                             # all configurations (Unix shell)
 
-The main configuration is `configs/config_pendulum.yaml`. Command-line options can override the law, integration step, encoder, latent dimension, regularizer, and random seeds.
-Detailed results are written to `results/*.json`. This directory is generated and ignored by Git.
+The learned runners accept command-line overrides for the simulator law,
+integration step, encoder, latent dimension, regularizer, history, and random
+seeds. `run_all.sh` runs the pendulum reference matrix; the boat runner can be
+invoked directly with `run_boat.py`.
+
+Every execution creates a timestamped and hashed directory under
+`artifacts/<usecase>/`. Learned runs use `runs/`; screenings use `screening/`.
+The `artifacts/` directory is generated and ignored by Git.
+
+The generic screening grid, output normalization, and artifact format are
+described in [docs/pipeline.md](docs/pipeline.md). Use `--config` to provide
+an alternative YAML file.
+
+## Exploring the results
+
+Run at least one experiment or screening first. The notebook
+[notebooks/01_explore_results.ipynb](notebooks/01_explore_results.ipynb) then
+loads the artifacts and produces:
+
+- logarithmic heatmaps of relative risks;
+- per-seed comparisons with means;
+- simulator-screening plots over the factors of each use case;
+- training diagnostics for representation collapse.
+
+For simulator anatomy, use the dedicated notebooks or the corresponding
+use-case documentation:
+
+- [notebooks/02_inspect_pendulum.ipynb](notebooks/02_inspect_pendulum.ipynb)
+  explains the pendulum equations, disturbance laws, RK4 resolution, and
+  one-step counterfactual pairs;
+- [notebooks/03_inspect_boat.ipynb](notebooks/03_inspect_boat.ipynb) explains
+  the boat dynamics, hidden current, current memory, spatial rotation, walls,
+  and paired counterfactual transitions.
+
+These notebooks run the simulators directly and do not train an encoder or a
+predictor. They are intended as a first diagnostic step when changing a
+simulator or adding a new use case.
+
+Open it with:
+
+    uv run jupyter lab notebooks/01_explore_results.ipynb
+    uv run jupyter lab notebooks/02_inspect_pendulum.ipynb
+    uv run jupyter lab notebooks/03_inspect_boat.ipynb
 
 ## Repository structure
 
@@ -44,46 +133,34 @@ Detailed results are written to `results/*.json`. This directory is generated an
       train.py                joint pretraining and mu fitting
       diagnostics.py          probing and collapse diagnostics
       metrics.py              relative-risk metrics
-    src/usecases/pendulum/    reference pendulum use case
-    configs/                  YAML configurations
-    experiments/              reproducible entry points
-    tests/                    unit tests
+      reporting.py            artifact loading and tabular reporting
+      screening.py            parameter-grid screening orchestration
+    src/usecases/<name>/      simulator, data, encoders, and screening logic
+      pendulum/               reference pendulum implementation
+      boat/                   reference boat implementation
+    configs/                  YAML configurations for the use cases
+    experiments/              reproducible command-line entry points
+    notebooks/                result exploration
+    docs/                     generic and use-case documentation
+    tests/                    unit and integration tests
     pyproject.toml            metadata, packaging, and pytest configuration
     uv.lock                   locked dependency versions
 
-Core code is imported through the `core` namespace, for example `from core.predictor import Predictor`.
-A new use case must provide a `Simulator` and an `Encoder` conforming to the interfaces in `src/core/interfaces.py`.
-The reusable core is intended to be use-case agnostic. The current pendulum experiment runner still assumes a two-dimensional state and a scalar action; these assumptions must be generalized before adding other experiment runners.
+Core code is imported through the `core` namespace, for example
+`from core.predictor import Predictor`.
 
-## Reading the scores
+To add a new use case:
 
-Relative risk = error / variance caused by the disturbance, with state and action fixed.
-1 = best predictor without observing the outcome; values below 1 mean that the correction provides useful information.
+1. Implement a `Simulator` and an `Encoder` conforming to
+   `src/core/interfaces.py`.
+2. Add the simulator data, encoder, and learned runner under
+   `src/usecases/<name>/` and `experiments/`.
+3. Add `src/usecases/<name>/screening.py` with a
+   `screen(config, log=...)` function and a `STATE_NAMES` declaration.
+4. Add its YAML path to `experiments/screen.py` and add focused tests.
 
-## Pendulum reference results (h = 0.5, 3 seeds, theta / omega)
+The reusable core remains use-case agnostic: it enumerates parameter grids and
+converts scalar/vector metrics into labeled rows. Use-case modules own
+simulator construction, factors, and domain-specific metrics.
 
-| Law, encoder | JEPA without correction | Correction after readout | Correction in z | Exact mean |
-|---|---|---|---|---|
-| additive, identity | 1.00 / 1.00 | 0.002 / 0.002 | same | 3e-7 / 2e-6 |
-| saturation, identity | 1.00 / 1.00 | 0.068 / 0.068 | same | 0.066 / 0.066 |
-| damping, identity | 1.01 / 1.00 | 0.067 / 0.13 | same | 0.059 / 0.13 |
-| gain, identity | 1.00 / 1.00 | 1.91 / 1.91 | same | 1.91 / 1.90 |
-| additive, mlp2 SIGReg | 1.15 / 1.01 | 0.23 / 0.011 | 1.66 / 0.038 | |
-| additive, mlp4 SIGReg | 1.32 / 1.04 | 0.19 / 0.033 | 3.84 / 0.61 | |
-| additive, mlp8 SIGReg | 1.30 / 1.03 | 0.24 / 0.033 | 4.33 / 0.47 | |
-| additive, mlp4 VICReg | 1.17 / 1.05 | 0.17 / 0.073 | 0.19 / 0.095 | |
-| additive, mlp4 no regularization | 80 / 11 | 50 / 8.8 | 73 / 13 | |
-| gain, mlp4 SIGReg | 2.26 / 1.05 | 3.34 / 1.97 | 22.5 / 2.8 | |
-
-## Representation collapse (additive, mlp4)
-
-| Regularization | minimum standard deviation | effective rank (out of 4) | probe R² | mu error / “static” baseline |
-|---|---|---|---|---|
-| SIGReg | 0.89-0.93 | 3.96-3.98 | > 0.9998 | 0.06-0.07 |
-| VICReg | 0.98-1.00 | 1.01 | > 0.999 | 0.002-0.004 |
-| none | 2e-5 to 4e-5 | 1.4-2.0 | > 0.989 | 2-7 |
-
-R² remains high even when the representation has collapsed because the probe standardizes `z`. Monitor both the minimum standard deviation and the effective rank.
-With the current, untuned VICReg weights, the four dimensions are almost redundant.
-
-Counterfactual scores are used for evaluation and should not be used to tune hyperparameters.
+For score definitions and interpretation, see [docs/pipeline.md](docs/pipeline.md).
