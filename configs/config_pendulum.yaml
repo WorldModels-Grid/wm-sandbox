@@ -1,0 +1,19 @@
+simulator:
+  law: additive        # additive | gain | saturation | damping
+  h: 0.5
+encoder: identity      # identity | mlp
+latent_dim: 4          # ignoré avec identity
+regularizer: sigreg    # sigreg | vicreg | none
+lambda_reg: 0.05
+seeds: [0, 1, 2]
+data:
+  n_train: 20000
+  n_val: 2000
+  eval_parents: 400
+  eval_disturbances: 128
+train:
+  batch: 256
+  lr: 0.002
+  joint_steps: 4000
+  predictor_steps: 8000
+  readout_steps: 4000
