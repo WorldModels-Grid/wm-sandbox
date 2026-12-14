@@ -99,6 +99,42 @@ def _summary_rows(results, field, state_names):
     ]
 
 
+def _training_rows(results, state_names):
+    """Aggregate checkpoint metrics across seeds and training stages."""
+    groups = {}
+    for result in results:
+        for point in result.get("suivi", []):
+            stage = point.get("stage", "training")
+            step = point.get("step")
+            for metric, raw_value in point.items():
+                if metric in {"stage", "step"}:
+                    continue
+                values = np.asarray(raw_value, dtype=float)
+                if values.ndim == 0:
+                    coordinates = ((None, float(values)),)
+                elif values.ndim == 1 and values.size == len(state_names):
+                    coordinates = tuple(zip(state_names, values))
+                else:
+                    continue
+                for coordinate, value in coordinates:
+                    key = (stage, step, metric, coordinate)
+                    groups.setdefault(key, []).append(float(value))
+
+    rows = []
+    for (stage, step, metric, coordinate), values in sorted(groups.items()):
+        values = np.asarray(values, dtype=float)
+        rows.append({
+            "stage": stage,
+            "step": step,
+            "metric": metric,
+            "coordinate": coordinate,
+            "mean": float(values.mean()),
+            "std": float(values.std(ddof=1)) if len(values) > 1 else 0.0,
+            "n_seeds": int(len(values)),
+        })
+    return rows
+
+
 def finish_run(context, results):
     """Write per-seed files, summary, and completed manifest."""
     run_dir = context["run_dir"]
@@ -112,6 +148,7 @@ def finish_run(context, results):
         "n_seeds": len(results),
         "relative_risk": _summary_rows(results, "risque_relatif", context["state_names"]),
         "next_step": _summary_rows(results, "rapport_pas_suivant", context["state_names"]),
+        "training": _training_rows(results, context["state_names"]),
     }
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2))
     finished_at = utc_now()

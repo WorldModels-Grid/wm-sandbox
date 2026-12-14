@@ -3,6 +3,7 @@ import torch
 
 from core import diagnostics, regularizers
 from core.counterfactual import transport
+from core.device import resolve_device
 from core.metrics import relative_risk
 from core.predictor import Predictor
 from core.reporting import next_step_records, risk_records
@@ -27,6 +28,11 @@ def test_predictor_accepts_multidimensional_action_batches():
     z = torch.randn(8, 4)
     context = torch.randn(8, 14)
     assert predictor(z, context).shape == z.shape
+
+
+def test_device_resolution_prefers_a_safe_explicit_cpu():
+    assert resolve_device("cpu") == torch.device("cpu")
+    assert resolve_device("auto").type in {"cpu", "cuda"}
 
 
 def test_reporting_uses_artifact_state_names():

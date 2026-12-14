@@ -120,16 +120,17 @@ def collapse_records(payload: dict, source: str | Path | None = None, label: str
                              "value": float(value)})
 
         for point in result.get("suivi", []):
+            stage = point.get("stage", "training")
             for metric, value in point.items():
-                if metric == "step":
+                if metric in {"step", "stage"}:
                     continue
                 if isinstance(value, list):
                     for coordinate, scalar in zip(_coordinates(payload, len(value)), value):
-                        rows.append({**base, "stage": "training", "step": point["step"],
+                        rows.append({**base, "stage": stage, "step": point["step"],
                                      "metric": metric, "coordinate": coordinate,
                                      "value": float(scalar)})
                 else:
-                    rows.append({**base, "stage": "training", "step": point["step"],
+                    rows.append({**base, "stage": stage, "step": point["step"],
                                  "metric": metric, "coordinate": None,
                                  "value": float(value)})
     return rows
