@@ -167,6 +167,18 @@ def finish_screen(context, payload):
     run_dir = context["run_dir"]
     (run_dir / "screen.json").write_text(json.dumps(payload, indent=2))
     finished_at = utc_now()
+    progress = {"status": "completed", "updated_at": _iso(finished_at)}
+    if payload.get("mode") == "sobol":
+        progress.update({
+            "batch": payload.get("n_batches"),
+            "n_batches": payload.get("n_batches"),
+            "samples": payload.get("n_samples"),
+        })
+    elif "n_points" in payload:
+        progress.update({
+            "point": payload["n_points"],
+            "total_points": payload["n_points"],
+        })
     manifest_path = run_dir / "manifest.json"
     manifest = json.loads(manifest_path.read_text())
     manifest.update({
@@ -174,5 +186,74 @@ def finish_screen(context, payload):
         "artifact": "screen.json",
         "finished_at": _iso(finished_at),
         "duration_seconds": (finished_at - context["started_at"]).total_seconds(),
+        "progress": progress,
     })
     manifest_path.write_text(json.dumps(manifest, indent=2))
+    (run_dir / "progress.json").write_text(json.dumps(progress, indent=2))
+    partial_path = run_dir / "screen.partial.json"
+    if partial_path.exists():
+        partial = json.loads(partial_path.read_text())
+        partial.update({"status": "completed", "updated_at": _iso(finished_at)})
+        partial_path.write_text(json.dumps(partial, indent=2))
+
+
+def fail_screen(context, error):
+    """Mark a screening artifact as failed while preserving its checkpoint."""
+    finished_at = utc_now()
+    progress = {
+        "status": "failed",
+        "updated_at": _iso(finished_at),
+        "error": f"{type(error).__name__}: {error}",
+    }
+    manifest_path = context["run_dir"] / "manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest.update({
+        "status": "failed",
+        "finished_at": _iso(finished_at),
+        "duration_seconds": (finished_at - context["started_at"]).total_seconds(),
+        "error": progress["error"],
+        "progress": progress,
+    })
+    manifest_path.write_text(json.dumps(manifest, indent=2))
+    (context["run_dir"] / "progress.json").write_text(json.dumps(progress, indent=2))
+
+
+def checkpoint_screen(context, payload, progress):
+    """Persist an in-progress screening payload and its current progress."""
+    run_dir = context["run_dir"]
+    partial = dict(payload)
+    partial["status"] = "running"
+    partial["updated_at"] = _iso(utc_now())
+    (run_dir / "screen.partial.json").write_text(
+        json.dumps(_json_safe(partial), indent=2)
+    )
+    progress_payload = {
+        "status": "running",
+        "updated_at": partial["updated_at"],
+        **_json_safe(progress),
+    }
+    (run_dir / "progress.json").write_text(json.dumps(progress_payload, indent=2))
+
+    manifest_path = run_dir / "manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["progress"] = progress_payload
+    manifest_path.write_text(json.dumps(manifest, indent=2))
+
+
+def _json_safe(value):
+    """Convert NumPy values nested in progress records to JSON values."""
+    if isinstance(value, dict):
+        return {str(key): _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    if isinstance(value, np.generic):
+        return value.item()
+    return value
+
+
+def append_screen_event(context, event):
+    """Append one machine-readable screening event to ``logs/events.jsonl``."""
+    payload = {"timestamp": _iso(utc_now()), **_json_safe(event)}
+    path = context["run_dir"] / "logs" / "events.jsonl"
+    with path.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(payload) + "\n")

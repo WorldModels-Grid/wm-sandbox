@@ -49,6 +49,14 @@ class SobolTensorBoardObserver:
 
     def on_batch(self, record, state_names=(), factor_names=()) -> None:
         step = record["total_samples"]
+        self.writer.add_scalar(
+            "study/progress",
+            record["batch"] / record.get("n_batches", record["batch"]),
+            step,
+        )
+        self.writer.add_scalar("study/samples", step, step)
+        self.writer.add_scalar("study/elapsed_seconds", record.get("elapsed_seconds", 0.0), step)
+        self.writer.add_scalar("study/eta_seconds", record.get("eta_seconds", 0.0), step)
         for scope, statistics in record["statistics"].items():
             for metric, values in statistics.items():
                 if metric == "n":
@@ -71,7 +79,31 @@ class SobolTensorBoardObserver:
                                 float(value),
                                 step,
                             )
-        self.writer.add_scalar("study/samples", step, step)
+        self.writer.flush()
+
+    def close(self) -> None:
+        self.writer.close()
+
+
+class ScreeningTensorBoardObserver:
+    """Write Cartesian-grid screening results and progress to TensorBoard."""
+
+    def __init__(self, log_dir: str | Path):
+        self.writer = SummaryWriter(log_dir=str(log_dir))
+
+    def on_point(self, record) -> None:
+        step = record["point"]
+        total = record["total_points"]
+        self.writer.add_scalar("grid/progress", step / total, step)
+        self.writer.add_scalar("grid/points", step, step)
+        self.writer.add_scalar("grid/elapsed_seconds", record["elapsed_seconds"], step)
+        self.writer.add_scalar("grid/eta_seconds", record["eta_seconds"], step)
+        for row in record["rows"]:
+            metric = row["metric"]
+            coordinate = row.get("coordinate", "value")
+            self.writer.add_scalar(
+                f"grid/{metric}/{coordinate}", float(row["value"]), step
+            )
         self.writer.flush()
 
     def close(self) -> None:

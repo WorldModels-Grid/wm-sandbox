@@ -293,6 +293,9 @@ The output is saved in the usual screening artifact:
 artifacts/<usecase>/screening/<run_id>/
 ├── manifest.json
 ├── screen.json
+├── screen.partial.json
+├── progress.json
+├── logs/events.jsonl
 ├── logs/run.log
 └── tensorboard/
     └── events.out.tfevents....
@@ -309,7 +312,17 @@ The corresponding TensorBoard tags are:
 descriptive/{batch|cumulative}/{mean|variance}/<state>
 sobol/{batch|cumulative}/{first_order|total_order}/<state>/<factor>
 study/samples
+study/progress
+grid/{metric}/<state>
+grid/progress
 ```
+
+The screening runner also writes progress and machine-readable events after
+each grid point or Sobol batch. `screen.partial.json` is therefore available
+if a job is interrupted before the final `screen.json` is written;
+`progress.json` and `manifest.json` expose the latest point or batch, elapsed
+time, and estimated completion time. The grid screening uses the same
+TensorBoard directory and writes tags under `grid/`.
 
 TensorBoard is flushed after every batch, so a running study can be observed
 with:

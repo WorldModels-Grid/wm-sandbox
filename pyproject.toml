@@ -5,11 +5,7 @@ description = "Reusable individual-counterfactual JEPA core with simulator use c
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.12"
-<<<<<<< Updated upstream
-dependencies = ["numpy", "psutil", "pyyaml", "torch"]
-=======
 dependencies = ["iterative-stats>=0.2.1", "numpy", "psutil", "pyyaml", "torch"]
->>>>>>> Stashed changes
 
 [build-system]
 requires = ["setuptools>=68"]

@@ -13,7 +13,7 @@ from usecases.boat.simulator import LAW_DETAILS, LAWS, Boat
 STATE_NAMES = Boat.state_names
 
 
-def screen(config: dict, log=print) -> dict:
+def screen(config: dict, log=print, observer=None, checkpoint=None) -> dict:
     """Screen current laws and hidden-current parameters from a YAML config.
 
     ``history`` belongs to the learned predictor, not to the simulator-only
@@ -48,12 +48,15 @@ def screen(config: dict, log=print) -> dict:
         )
         return {"cf_moyenne_exacte": relative_risk(exact, data["y_alt"])}
 
-    payload = run_screening("boat", factors, evaluate, STATE_NAMES, log=log)
+    payload = run_screening(
+        "boat", factors, evaluate, STATE_NAMES, log=log,
+        observer=observer, checkpoint=checkpoint,
+    )
     payload["law_details"] = LAW_DETAILS
     return payload
 
 
-def sobol(config: dict, log=print, observer=None) -> dict:
+def sobol(config: dict, log=print, observer=None, checkpoint=None) -> dict:
     """Run an incremental Sobol study over quantitative boat factors."""
     simulator_config = dict(config.get("simulator", {}))
     settings = config.get("screening", {})
@@ -85,6 +88,16 @@ def sobol(config: dict, log=print, observer=None) -> dict:
         )
         return relative_risk(exact, data["y_alt"])
 
+    def save_checkpoint(partial, record):
+        partial.update({
+            "usecase": "boat",
+            "law": fixed_law,
+            "excluded_factors": ["law"],
+            "law_details": LAW_DETAILS,
+        })
+        if checkpoint is not None:
+            checkpoint(partial, record)
+
     payload = run_sobol_study(
         factors,
         evaluate,
@@ -94,6 +107,7 @@ def sobol(config: dict, log=print, observer=None) -> dict:
         seed=int(study.get("seed", settings.get("seed", 0))),
         log=log,
         observer=observer,
+        checkpoint=save_checkpoint,
     )
     payload["usecase"] = "boat"
     payload["law"] = fixed_law

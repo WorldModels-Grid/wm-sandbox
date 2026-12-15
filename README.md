@@ -167,50 +167,6 @@ Every execution creates a timestamped and hashed directory under
 `artifacts/<usecase>/`. Learned runs use `runs/`; screenings use `screening/`.
 The `artifacts/` directory is generated and ignored by Git.
 
-## Local experiment scheduler
-
-The repository includes a lightweight local scheduler backed by SQLite. It
-keeps job metadata in `artifacts/scheduler.db`, reserves CPU/RAM/GPU resources,
-runs commands as isolated subprocesses, and writes one log per job. The
-scheduler database never stores simulation tensors.
-
-Start the scheduler in one terminal:
-
-    uv run python scheduler.py start
-
-Submit jobs from another terminal. Use `--` to separate scheduler options from
-the command being scheduled:
-
-    uv run python scheduler.py submit --gpu 0 --cpus 4 -- \
-      uv run python experiments/run.py --usecase pendulum \
-      --encoder mlp --regularizer sigreg --seeds 0
-
-For a CPU-only job, use `--gpu none`. The scheduler supports priorities,
-resource reservations, persistent job states, cancellation, and a finite
-FIFO/priority queue:
-
-    uv run python scheduler.py jobs
-    uv run python scheduler.py jobs --status running
-    uv run python scheduler.py resources
-    uv run python scheduler.py cancel JOB_ID
-    uv run python scheduler.py shutdown --grace-seconds 10
-
-Follow a job log with:
-
-    tail -f artifacts/scheduler/jobs/job_<JOB_ID>.log
-
-To process the pending queue and exit when it is empty:
-
-    uv run python scheduler.py start --once
-
-Old terminal jobs and their logs can be pruned with:
-
-    uv run python scheduler.py maintenance --older-than-days 90
-
-If the scheduler itself is started with `CUDA_VISIBLE_DEVICES=2`, that GPU is
-visible to the scheduler as logical device `0`; submit with `--gpu 0` and the
-original physical mapping is preserved for the child process.
-
 Training datasets stay in CPU memory and are transferred to the selected
 device batch by batch through a bounded `DataLoader`. This keeps the complete
 dataset out of GPU memory. RAM and, when applicable, CUDA allocation metrics

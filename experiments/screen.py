@@ -61,19 +61,49 @@ def main():
             stream.flush()
 
         observer = None
-        if args.sobol and not args.no_tensorboard:
-            from tracking import SobolTensorBoardObserver
+        if not args.no_tensorboard:
+            if args.sobol:
+                from tracking import SobolTensorBoardObserver
 
-            observer = SobolTensorBoardObserver(context["run_dir"] / "tensorboard")
+                observer = SobolTensorBoardObserver(context["run_dir"] / "tensorboard")
+            else:
+                from tracking import ScreeningTensorBoardObserver
+
+                observer = ScreeningTensorBoardObserver(context["run_dir"] / "tensorboard")
+
+        common.append_screen_event(context, {
+            "event": "started",
+            "mode": "sobol" if args.sobol else "grid",
+        })
+
+        def checkpoint(payload, progress):
+            common.checkpoint_screen(context, payload, progress)
+            common.append_screen_event(context, {
+                "event": "batch" if args.sobol else "point",
+                "progress": progress,
+            })
+
         try:
             if args.sobol:
-                payload = module.sobol(config, log=log, observer=observer)
+                payload = module.sobol(
+                    config, log=log, observer=observer, checkpoint=checkpoint
+                )
             else:
-                payload = module.screen(config, log=log)
+                payload = module.screen(
+                    config, log=log, observer=observer, checkpoint=checkpoint
+                )
+        except Exception as exc:
+            common.fail_screen(context, exc)
+            common.append_screen_event(context, {
+                "event": "failed",
+                "error": f"{type(exc).__name__}: {exc}",
+            })
+            raise
         finally:
             if observer is not None:
                 observer.close()
     common.finish_screen(context, payload)
+    common.append_screen_event(context, {"event": "completed"})
     print(f"Artifact: {context['run_dir']}")
 
 

@@ -7,6 +7,7 @@ one scalar or one value per state coordinate for each metric.
 from __future__ import annotations
 
 from itertools import product
+import time
 from typing import Callable, Iterable, Mapping
 
 import numpy as np
@@ -34,6 +35,8 @@ def run_screening(
     evaluate: Callable[[dict[str, object]], Mapping[str, object]],
     state_names: Iterable[str],
     log: Callable[[str], None] | None = None,
+    observer=None,
+    checkpoint: Callable[[dict, dict], None] | None = None,
 ) -> dict:
     """Evaluate every point in a grid and return a normalized table.
 
@@ -47,8 +50,10 @@ def run_screening(
         if isinstance(values, (str, bytes)):
             values = [values]
         normalized_factors[key] = tuple(values)
+    total_points = int(np.prod([len(values) for values in normalized_factors.values()]))
     rows = []
     points = 0
+    started = time.monotonic()
     for params in parameter_grid(normalized_factors):
         metrics = evaluate(params)
         if not isinstance(metrics, Mapping):
@@ -73,13 +78,40 @@ def run_screening(
                 raise ValueError(f"metric {metric!r} must be scalar or one-dimensional")
         rows.extend(point_rows)
         points += 1
+        elapsed = time.monotonic() - started
+        point_record = {
+            "point": points,
+            "total_points": total_points,
+            "params": dict(params),
+            "rows": point_rows,
+            "elapsed_seconds": elapsed,
+            "eta_seconds": elapsed / points * (total_points - points),
+        }
+        if observer is not None:
+            observer.on_point(point_record)
+        if checkpoint is not None:
+            checkpoint(
+                {
+                    "schema_version": 1,
+                    "usecase": usecase,
+                    "factors": {key: list(values)
+                                 for key, values in normalized_factors.items()},
+                    "n_points": points,
+                    "total_points": total_points,
+                    "rows": list(rows),
+                },
+                point_record,
+            )
         if log is not None:
             values = ", ".join(
                 f"{row.get('coordinate', 'value')}={row['value']:.4g}"
                 for row in point_rows
             )
             description = ", ".join(f"{key}={value}" for key, value in params.items())
-            log(f"[{description}] {values}")
+            log(
+                f"[screening {points}/{total_points}] {description} "
+                f"{values} elapsed={elapsed:.1f}s eta={point_record['eta_seconds']:.1f}s"
+            )
 
     return {
         "schema_version": 1,
