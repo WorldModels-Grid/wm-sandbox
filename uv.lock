@@ -937,6 +937,19 @@ wheels = [
 ]
 
 [[package]]
+name = "iterative-stats"
+version = "0.2.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+    { name = "pyyaml" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/bd/68/b4f8a395acc960217dd46350a0c3d678de5df488c05e22f0448cfa1a9393/iterative_stats-0.2.1.tar.gz", hash = "sha256:1655f2f7d45c1220f885f8966c311d565e45860be2960802a72c835e1eb5a476", size = 15230, upload-time = "2026-11-13T13:46:55.705Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c7/5e/dd81e22641fa6320e32d60a11d0ebcbbca005694ac03f132906a4e1e9d9d/iterative_stats-0.2.1-py3-none-any.whl", hash = "sha256:03a4f46f9770d099cd3a919d05419fdad6ff9a0bd47340fc48ac534c71d1ceb4", size = 21584, upload-time = "2026-11-13T13:46:56.598Z" },
+]
+
+[[package]]
 name = "jedi"
 version = "0.20.2"
 source = { registry = "https://pypi.org/simple" }
@@ -3097,6 +3110,7 @@ name = "wm-sandbox"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "iterative-stats" },
     { name = "numpy" },
     { name = "psutil" },
     { name = "pyyaml" },
@@ -3117,6 +3131,7 @@ docs = [
 
 [package.metadata]
 requires-dist = [
+    { name = "iterative-stats", specifier = ">=0.2.1" },
     { name = "numpy" },
     { name = "psutil" },
     { name = "pyyaml" },

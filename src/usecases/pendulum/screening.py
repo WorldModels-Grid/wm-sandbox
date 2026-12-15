@@ -6,6 +6,7 @@ import numpy as np
 from core.counterfactual import transport
 from core.metrics import relative_risk
 from core.screening import run_screening
+from core.sensitivity import run_sobol_study
 from usecases.pendulum.data import paired
 from usecases.pendulum.simulator import LAW_DETAILS, LAWS, Pendulum
 
@@ -39,3 +40,52 @@ def screen(config: dict, log=print) -> dict:
     payload = run_screening("pendulum", factors, evaluate, STATE_NAMES, log=log)
     payload["law_details"] = LAW_DETAILS
     return payload
+
+
+def sobol(config: dict, log=print, observer=None) -> dict:
+    """Run an incremental Sobol study over quantitative pendulum factors."""
+    simulator_config = dict(config.get("simulator", {}))
+    settings = config.get("screening", {})
+    study = settings.get("sobol", {})
+    factors = _sobol_factors(study.get("factors", {"h": [0.02, 2.0]}))
+    parents = int(settings.get("eval_parents", config.get("data", {}).get("eval_parents", 400)))
+    disturbances = int(settings.get("eval_disturbances", config.get("data", {}).get("eval_disturbances", 256)))
+    rk4_steps = int(settings.get("rk4_steps", simulator_config.get("rk4_steps", 50)))
+    fixed_law = simulator_config.get("law", "additive")
+
+    def evaluate(params, sample_seed):
+        kwargs = {
+            key: value for key, value in simulator_config.items()
+            if key not in {"law", "h"}
+        }
+        kwargs["rk4_steps"] = rk4_steps
+        sim = Pendulum(law=fixed_law, h=params["h"], **kwargs)
+        data = paired(sim, parents, disturbances, np.random.default_rng(sample_seed))
+        exact = transport(
+            data["y"], data["y"].mean(1, keepdims=True),
+            data["y_alt"].mean(1, keepdims=True),
+        )
+        return relative_risk(exact, data["y_alt"])
+
+    payload = run_sobol_study(
+        factors,
+        evaluate,
+        STATE_NAMES,
+        n_batches=int(study.get("batches", 16)),
+        batch_size=int(study.get("batch_size", 64)),
+        seed=int(study.get("seed", settings.get("seed", 0))),
+        log=log,
+        observer=observer,
+    )
+    payload["usecase"] = "pendulum"
+    payload["law"] = fixed_law
+    payload["excluded_factors"] = ["law"]
+    payload["law_details"] = LAW_DETAILS
+    return payload
+
+
+def _sobol_factors(raw):
+    return {
+        str(name): (float(bounds[0]), float(bounds[1]))
+        for name, bounds in raw.items()
+    }

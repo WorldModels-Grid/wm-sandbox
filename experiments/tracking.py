@@ -39,3 +39,40 @@ class TensorBoardObserver:
 
     def close(self) -> None:
         self.writer.close()
+
+
+class SobolTensorBoardObserver:
+    """Write batch and cumulative Sobol/descriptive statistics."""
+
+    def __init__(self, log_dir: str | Path):
+        self.writer = SummaryWriter(log_dir=str(log_dir))
+
+    def on_batch(self, record, state_names=(), factor_names=()) -> None:
+        step = record["total_samples"]
+        for scope, statistics in record["statistics"].items():
+            for metric, values in statistics.items():
+                if metric == "n":
+                    continue
+                for coordinate, value in zip(state_names, values):
+                    if value is not None:
+                        self.writer.add_scalar(
+                            f"descriptive/{scope}/{metric}/{coordinate}",
+                            float(value),
+                            step,
+                        )
+        for scope, sobol in record["sobol"].items():
+            for index_name, matrix in sobol.items():
+                for coordinate_index, coordinate in enumerate(state_names):
+                    for factor_index, factor in enumerate(factor_names):
+                        value = matrix[coordinate_index][factor_index]
+                        if value is not None:
+                            self.writer.add_scalar(
+                                f"sobol/{scope}/{index_name}/{coordinate}/{factor}",
+                                float(value),
+                                step,
+                            )
+        self.writer.add_scalar("study/samples", step, step)
+        self.writer.flush()
+
+    def close(self) -> None:
+        self.writer.close()

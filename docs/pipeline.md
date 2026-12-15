@@ -224,6 +224,7 @@ TensorBoard is an experiment adapter; the core training engine only emits
 framework-neutral checkpoint events. JSON metrics remain available for reports
 and notebooks.
 
+<<<<<<< Updated upstream
 ### Local scheduler
 
 The repository also provides a lightweight local scheduler for serializing or
@@ -248,6 +249,82 @@ gives running jobs a grace period before forcefully terminating them.
 `start --once` drains the pending queue and exits.
 The queue is local to the scheduler process; the current implementation runs
 commands as subprocesses on the same host.
+=======
+## Incremental Sobol screening
+
+In addition to the Cartesian screening grid, the generic screening command can
+run a quantitative parameter study in batches:
+
+```bash
+uv run python experiments/screen.py --usecase pendulum --sobol
+uv run python experiments/screen.py --usecase boat --sobol
+```
+
+The study is implemented in
+[`src/core/sensitivity.py`](https://github.com/WorldModels-Grid/wm-sandbox/blob/main/src/core/sensitivity.py).
+For every sample, it draws two parameter vectors, `A` and `B`, uniformly from
+the configured factor intervals. It then evaluates the pick-freeze vectors
+
+$$
+E_i = (A_1, \ldots, A_{i-1}, B_i, A_{i+1}, \ldots, A_d)
+$$
+
+for each factor $i$. The resulting rows are passed to the iterative Jansen
+estimator from `iterative-stats`. The same deterministic sample seed is used
+for `A`, `B`, and all `E_i` evaluations, which applies common random numbers
+when the simulator itself contains a disturbance.
+
+Each study batch produces two views of the results:
+
+- `batch`: statistics computed only from the current batch;
+- `cumulative`: statistics computed from all batches seen so far.
+
+Both views contain the number of samples, the component-wise arithmetic mean,
+and the sample variance of the output metric. The Sobol view contains the
+first-order index $S_i$ and total-order index $S_{T_i}$ for every output
+coordinate and quantitative factor. Roughly, $S_i$ measures the direct
+contribution of a factor, while $S_{T_i}$ also includes its interactions with
+the other factors. The estimates are expected to stabilize as cumulative
+sample count increases; early batches can be noisy.
+
+The output is saved in the usual screening artifact:
+
+```text
+artifacts/<usecase>/screening/<run_id>/
+├── manifest.json
+├── screen.json
+├── logs/run.log
+└── tensorboard/
+    └── events.out.tfevents....
+```
+
+The JSON schema records one entry per batch under `batches`. Each entry has
+`statistics.batch`, `statistics.cumulative`, `sobol.batch`, and
+`sobol.cumulative`. `None` is used until an estimator has enough observations
+to produce a finite value.
+
+The corresponding TensorBoard tags are:
+
+```text
+descriptive/{batch|cumulative}/{mean|variance}/<state>
+sobol/{batch|cumulative}/{first_order|total_order}/<state>/<factor>
+study/samples
+```
+
+TensorBoard is flushed after every batch, so a running study can be observed
+with:
+
+```bash
+uv run tensorboard --logdir artifacts/pendulum/screening
+```
+
+Use `--sobol-batches N` and `--sobol-batch-size N` to override the YAML
+settings from the command line. The current design samples independent
+uniform pseudo-random points; it uses an iterative Sobol estimator, but does
+not yet use a quasi-random Sobol sequence. Factors must be numeric intervals.
+Categorical quantities such as `law` are held fixed by the use case and listed
+as excluded in the output rather than being assigned arbitrary numeric codes.
+>>>>>>> Stashed changes
 
 ## Simulator screenings
 

@@ -28,6 +28,10 @@ def main():
     parser.add_argument("--seed", type=int, help="override the screening RNG seed")
     parser.add_argument("--eval-parents", type=int)
     parser.add_argument("--eval-disturbances", type=int)
+    parser.add_argument("--sobol", action="store_true", help="run the incremental Sobol study")
+    parser.add_argument("--sobol-batches", type=int)
+    parser.add_argument("--sobol-batch-size", type=int)
+    parser.add_argument("--no-tensorboard", action="store_true")
     args = parser.parse_args()
 
     config_path = args.config or CONFIGS[args.usecase]
@@ -40,6 +44,10 @@ def main():
                           (args.eval_disturbances, "eval_disturbances")):
         if argument is not None:
             settings[key] = argument
+    if args.sobol_batches is not None:
+        settings.setdefault("sobol", {})["batches"] = args.sobol_batches
+    if args.sobol_batch_size is not None:
+        settings.setdefault("sobol", {})["batch_size"] = args.sobol_batch_size
 
     module = importlib.import_module(f"usecases.{args.usecase}.screening")
     context = common.start_run(args.usecase, "screening", config,
@@ -52,7 +60,19 @@ def main():
             stream.write(f"{message}\n")
             stream.flush()
 
-        payload = module.screen(config, log=log)
+        observer = None
+        if args.sobol and not args.no_tensorboard:
+            from tracking import SobolTensorBoardObserver
+
+            observer = SobolTensorBoardObserver(context["run_dir"] / "tensorboard")
+        try:
+            if args.sobol:
+                payload = module.sobol(config, log=log, observer=observer)
+            else:
+                payload = module.screen(config, log=log)
+        finally:
+            if observer is not None:
+                observer.close()
     common.finish_screen(context, payload)
     print(f"Artifact: {context['run_dir']}")
 

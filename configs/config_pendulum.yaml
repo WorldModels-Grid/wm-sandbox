@@ -9,6 +9,12 @@ screening:
   eval_parents: 400
   eval_disturbances: 256
   seed: 0
+  sobol:
+    factors:
+      h: [0.02, 2.0]
+    batches: 16
+    batch_size: 64
+    seed: 0
 
 encoder: identity      # identity | mlp
 latent_dim: 4          # ignoré avec identity
