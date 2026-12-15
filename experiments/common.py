@@ -37,6 +37,7 @@ def _git_commit():
 def start_run(usecase, label, config, state_names, category="runs", metadata=None):
     """Create a timestamp/hash run directory and its initial manifest."""
     started_at = utc_now()
+    git_commit = _git_commit()
     canonical = json.dumps(config, sort_keys=True, separators=(",", ":"))
     config_hash = hashlib.sha256(canonical.encode()).hexdigest()[:8]
     timestamp = started_at.strftime("%Y%m%dT%H%M%SZ")
@@ -57,6 +58,7 @@ def start_run(usecase, label, config, state_names, category="runs", metadata=Non
         "config_hash": config_hash,
         "run_dir": run_dir,
         "started_at": started_at,
+        "git_commit": git_commit,
     }
     manifest = {
         "run_id": run_id,
@@ -65,7 +67,7 @@ def start_run(usecase, label, config, state_names, category="runs", metadata=Non
         "status": "running",
         "created_at": _iso(started_at),
         "started_at": _iso(started_at),
-        "git_commit": _git_commit(),
+        "git_commit": git_commit,
         "config_hash": config_hash,
         "state_names": list(state_names),
         "config": config,
@@ -149,6 +151,8 @@ def finish_run(context, results):
         "relative_risk": _summary_rows(results, "risque_relatif", context["state_names"]),
         "next_step": _summary_rows(results, "rapport_pas_suivant", context["state_names"]),
         "training": _training_rows(results, context["state_names"]),
+        "sobol": _sobol_rows(results),
+        "gradients": _gradient_rows(results),
     }
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2))
     finished_at = utc_now()
@@ -160,6 +164,77 @@ def finish_run(context, results):
         "duration_seconds": (finished_at - context["started_at"]).total_seconds(),
     })
     manifest_path.write_text(json.dumps(manifest, indent=2))
+
+
+def _sobol_rows(results):
+    """Aggregate named monitor outputs across seeds at matching checkpoints."""
+    groups = {}
+    for result in results:
+        for record in result.get("sobol", []):
+            for output, values in record.get("outputs", {}).items():
+                for metric in ("mean", "variance"):
+                    for coordinate, value in enumerate(values[metric]["mean"]):
+                        key = (record["stage"], record["step"], output, metric, coordinate, None)
+                        groups.setdefault(key, []).append(float(value))
+                for metric in ("first_order", "total_order"):
+                    matrix = values[metric]["mean"]
+                    for coordinate, row in enumerate(matrix):
+                        for factor, value in zip(record["factor_names"], row):
+                            key = (record["stage"], record["step"], output, metric,
+                                   coordinate, factor)
+                            groups.setdefault(key, []).append(float(value))
+                for metric in ("generalized_first_order", "generalized_total_order"):
+                    source = values["generalized"][metric.removeprefix("generalized_")]["mean"]
+                    for factor, value in zip(record["factor_names"], source):
+                        key = (record["stage"], record["step"], output, metric, None, factor)
+                        groups.setdefault(key, []).append(float(value))
+    rows = []
+    for (stage, step, output, metric, coordinate, factor), values in sorted(groups.items()):
+        values = np.asarray(values, dtype=float)
+        rows.append({
+            "stage": stage,
+            "step": step,
+            "output": output,
+            "metric": metric,
+            "coordinate": coordinate,
+            "factor": factor,
+            "mean": float(values.mean()),
+            "std": float(values.std(ddof=1)) if len(values) > 1 else 0.0,
+            "n_seeds": int(len(values)),
+        })
+    return rows
+
+
+def _gradient_rows(results):
+    """Aggregate local gradient summaries across seeds at matching checkpoints."""
+    groups = {}
+    for result in results:
+        for record in result.get("gradients", []):
+            input_names = record["input_names"]
+            for output, metrics in record.get("outputs", {}).items():
+                for metric, matrix in metrics.items():
+                    for coordinate, row in enumerate(matrix):
+                        for input_name, value in zip(input_names, row):
+                            key = (
+                                record["stage"], record["step"], output,
+                                metric, coordinate, input_name,
+                            )
+                            groups.setdefault(key, []).append(float(value))
+    rows = []
+    for (stage, step, output, metric, coordinate, input_name), values in sorted(groups.items()):
+        values = np.asarray(values, dtype=float)
+        rows.append({
+            "stage": stage,
+            "step": step,
+            "output": output,
+            "metric": metric,
+            "coordinate": coordinate,
+            "input": input_name,
+            "mean": float(values.mean()),
+            "std": float(values.std(ddof=1)) if len(values) > 1 else 0.0,
+            "n_seeds": int(len(values)),
+        })
+    return rows
 
 
 def finish_screen(context, payload):

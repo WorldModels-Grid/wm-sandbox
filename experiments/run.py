@@ -100,13 +100,30 @@ def main():
                 observer = TensorBoardObserver(
                     context["run_dir"] / "tensorboard" / f"seed_{seed}",
                     state_names=module.STATE_NAMES,
+                    metadata={
+                        "run_id": context["run_id"],
+                        "label": name,
+                        "usecase": args.usecase,
+                        "seed": seed,
+                        "device": str(device),
+                        "git_commit": context.get("git_commit"),
+                        "config_hash": context["config_hash"],
+                        "config": cfg,
+                        "usecase_metadata": module.metadata(cfg),
+                    },
                 )
             try:
-                results.append(
-                    module.run_seed(
-                        cfg, seed, log=log, observer=observer, device=device
-                    )
+                result = module.run_seed(
+                    cfg,
+                    seed,
+                    log=log,
+                    observer=observer,
+                    device=device,
+                    artifact_dir=context["run_dir"],
                 )
+                results.append(result)
+                if observer is not None:
+                    observer.log_final_metrics(result)
             finally:
                 if observer is not None:
                     observer.close()
@@ -114,6 +131,28 @@ def main():
 
                 release(device)
         module.summarize(results, name, log=log)
+    if not args.no_tensorboard:
+        from tracking import TensorBoardObserver
+
+        aggregate_observer = TensorBoardObserver(
+            context["run_dir"] / "tensorboard" / "aggregate",
+            state_names=module.STATE_NAMES,
+            metadata={
+                "run_id": context["run_id"],
+                "label": name,
+                "usecase": args.usecase,
+                "seeds": cfg["seeds"],
+                "device": str(device),
+                "git_commit": context.get("git_commit"),
+                "config_hash": context["config_hash"],
+                "config": cfg,
+                "aggregation": "mean/std across seeds",
+            },
+        )
+        try:
+            aggregate_observer.log_final_aggregate(results)
+        finally:
+            aggregate_observer.close()
     common.finish_run(context, results)
 
 

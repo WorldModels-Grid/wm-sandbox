@@ -48,7 +48,9 @@ def make_label(cfg):
     return name
 
 
-def run_seed(cfg, seed, log=print, observer=None, device=torch.device("cpu")):
+def run_seed(
+    cfg, seed, log=print, observer=None, device=torch.device("cpu"), artifact_dir=None
+):
     """Run one boat seed and return the common result structure."""
     device = torch.device(device)
     torch.manual_seed(seed)
@@ -129,6 +131,25 @@ def run_seed(cfg, seed, log=print, observer=None, device=torch.device("cpu")):
             return q
 
         collapse = {}
+
+    final_step = max((item.get("step", 0) for item in history), default=0)
+    if observer is not None and hasattr(observer, "log_model_summary"):
+        observer.log_model_summary(
+            {"encoder": encoder, "predictor": predictor}, step=final_step
+        )
+    if observer is not None and hasattr(observer, "log_validation_summary"):
+        validation_prediction = train.predict_batches(
+            predictor, val_z, val_context, batch_size, device
+        )
+        validation_state_prediction = readout(validation_prediction)
+        observer.log_validation_summary(
+            val_data["s_next"],
+            validation_state_prediction,
+            latent=val_z,
+            states=val_data["states"][:, -1],
+            coordinate_names=STATE_NAMES,
+            step=final_step,
+        )
 
     data = paired(
         sim,

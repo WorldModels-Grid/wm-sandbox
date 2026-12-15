@@ -7,8 +7,10 @@ import torch
 from core import diagnostics, train
 from core.counterfactual import transport
 from core.metrics import relative_risk
+from core.training.events import CompositeObserver
 from usecases.pendulum.data import factual, paired
 from usecases.pendulum.encoders import make_encoder
+from usecases.pendulum.monitoring import make_gradient_monitor, make_monitor
 from usecases.pendulum.simulator import LAW_DETAILS, LAWS, Pendulum
 
 STATE_NAMES = Pendulum.state_names
@@ -41,7 +43,14 @@ def make_label(cfg):
     return name
 
 
-def run_seed(cfg, seed, log=print, observer=None, device=torch.device("cpu")):
+def run_seed(
+    cfg,
+    seed,
+    log=print,
+    observer=None,
+    device=torch.device("cpu"),
+    artifact_dir=None,
+):
     """Run one pendulum seed and return the common result structure."""
     device = torch.device(device)
     torch.manual_seed(seed)
@@ -52,6 +61,37 @@ def run_seed(cfg, seed, log=print, observer=None, device=torch.device("cpu")):
     data_val = _tensors(factual(sim, cfg["data"]["n_val"], rng))
     encoder = make_encoder(cfg["encoder"], cfg["latent_dim"]).to(device)
 
+    sobol_monitor = None
+    gradient_monitor = None
+    training_observer = observer
+    monitoring_cfg = cfg.get("monitoring", {})
+    sobol_cfg = monitoring_cfg.get("sobol", {})
+    if sobol_cfg.get("enabled", False):
+        json_path = None
+        if artifact_dir is not None:
+            json_path = artifact_dir / "sobol" / f"seed_{seed}.json"
+        sobol_monitor = make_monitor(
+            sim,
+            cfg,
+            seed=seed,
+            json_path=json_path,
+            sinks=(observer,) if observer is not None else (),
+        )
+        training_observer = CompositeObserver(observer, sobol_monitor)
+    gradient_cfg = monitoring_cfg.get("gradients", {})
+    if gradient_cfg.get("enabled", False):
+        json_path = None
+        if artifact_dir is not None:
+            json_path = artifact_dir / "gradients" / f"seed_{seed}.json"
+        gradient_monitor = make_gradient_monitor(
+            sim,
+            cfg,
+            seed=seed,
+            json_path=json_path,
+            sinks=(observer,) if observer is not None else (),
+        )
+        training_observer = CompositeObserver(training_observer, gradient_monitor)
+
     history = []
     if encoder.trainable:
         history = train.joint_pretrain(
@@ -60,7 +100,7 @@ def run_seed(cfg, seed, log=print, observer=None, device=torch.device("cpu")):
             data_val,
             {**cfg, **cfg["train"]},
             log=log,
-            observer=observer,
+            observer=training_observer,
             device=device,
         )
     encoder.requires_grad_(False)
@@ -80,7 +120,7 @@ def run_seed(cfg, seed, log=print, observer=None, device=torch.device("cpu")):
         seed,
         validation=(vz, va, vz_next),
         log=log,
-        observer=observer,
+        observer=training_observer,
         device=device,
     )
     history.extend(predictor_history)
@@ -101,6 +141,38 @@ def run_seed(cfg, seed, log=print, observer=None, device=torch.device("cpu")):
             return q
 
         collapse = {}
+
+    final_step = max((item.get("step", 0) for item in history), default=0)
+    if observer is not None and hasattr(observer, "log_model_summary"):
+        observer.log_model_summary(
+            {"encoder": encoder, "predictor": predictor}, step=final_step
+        )
+    if observer is not None and hasattr(observer, "log_validation_summary"):
+        validation_prediction = train.predict_batches(
+            predictor, vz, va, batch_size, device
+        )
+        validation_state_prediction = readout(validation_prediction)
+        observer.log_validation_summary(
+            vs_next,
+            validation_state_prediction,
+            latent=vz,
+            states=vs,
+            coordinate_names=STATE_NAMES,
+            step=final_step,
+        )
+
+    if sobol_monitor is not None:
+        sobol_monitor.set_readout(readout)
+        sobol_monitor.finalize(
+            {"encoder": encoder, "predictor": predictor},
+            step=final_step,
+        )
+    if gradient_monitor is not None:
+        gradient_monitor.set_readout(readout)
+        gradient_monitor.finalize(
+            {"encoder": encoder, "predictor": predictor},
+            step=final_step,
+        )
 
     # Evaluation uses paired events with the same state and disturbance.
     data = paired(
@@ -140,7 +212,12 @@ def run_seed(cfg, seed, log=print, observer=None, device=torch.device("cpu")):
     }
     risks = {name: relative_risk(value, data["y_alt"]).tolist()
              for name, value in methods.items()}
-    return dict(seed=seed, risque_relatif=risks, effondrement=collapse, suivi=history)
+    result = dict(seed=seed, risque_relatif=risks, effondrement=collapse, suivi=history)
+    if sobol_monitor is not None:
+        result["sobol"] = sobol_monitor.records
+    if gradient_monitor is not None:
+        result["gradients"] = gradient_monitor.records
+    return result
 
 
 def summarize(results, name, log=print):

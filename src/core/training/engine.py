@@ -41,7 +41,8 @@ def joint_pretrain(
     opt = torch.optim.AdamW(params, lr=cfg["lr"], weight_decay=1e-4)
     steps, checkpoint_history = cfg["joint_steps"], HistoryObserver()
     observer = CompositeObserver(checkpoint_history, observer)
-    checkpoint_every = max(1, steps // 4)
+    checkpoint_every = int(cfg.get("checkpoint_every", max(1, steps // 4)))
+    checkpoint_every = max(1, checkpoint_every)
     train_iterator = iter(train_loader)
     window = []
 
@@ -83,6 +84,7 @@ def joint_pretrain(
                     **snapshot(device),
                 },
                 representations={"z_val": z_probe.detach()},
+                modules={"encoder": encoder, "predictor": predictor},
             )
             observer.on_checkpoint(event)
             row = event.as_dict()
@@ -126,7 +128,8 @@ def fit_predictor(
     opt = torch.optim.AdamW(predictor.parameters(), lr=cfg["lr"], weight_decay=1e-5)
     steps = cfg["predictor_steps"]
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, steps)
-    checkpoint_every = max(1, steps // 4)
+    checkpoint_every = int(cfg.get("checkpoint_every", max(1, steps // 4)))
+    checkpoint_every = max(1, checkpoint_every)
     checkpoint_history = HistoryObserver()
     observer = CompositeObserver(checkpoint_history, observer)
     train_iterator = iter(train_loader)
@@ -150,7 +153,12 @@ def fit_predictor(
                     predictor, val_loader, device, predictor.scale
                 )
             metrics.update(snapshot(device))
-            event = CheckpointEvent(stage="predictor", step=step, metrics=metrics)
+            event = CheckpointEvent(
+                stage="predictor",
+                step=step,
+                metrics=metrics,
+                modules={"predictor": predictor},
+            )
             observer.on_checkpoint(event)
             row = event.as_dict()
             ram = row.get("ram_rss_mb")

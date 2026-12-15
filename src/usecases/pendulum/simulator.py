@@ -63,6 +63,14 @@ class Pendulum(Simulator):
     def sample_disturbance(self, n, rng):
         return rng.uniform(-self.disturbance_max, self.disturbance_max, n)
 
+    def factor_bounds(self):
+        return {
+            "theta": (-float(self.bounds[0]), float(self.bounds[0])),
+            "omega": (-float(self.bounds[1]), float(self.bounds[1])),
+            "a": (-float(self.action_max), float(self.action_max)),
+            "epsilon": (-float(self.disturbance_max), float(self.disturbance_max)),
+        }
+
     def step(self, s, a, eps):
         """s (..., 2), a et eps diffusables avec s[..., 0]."""
         th, om, a, eps = np.broadcast_arrays(s[..., 0], s[..., 1], a, eps)

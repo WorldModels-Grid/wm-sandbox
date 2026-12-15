@@ -15,6 +15,7 @@ class CheckpointEvent:
     step: int
     metrics: dict[str, float | list[float]]
     representations: dict[str, torch.Tensor] = field(default_factory=dict)
+    modules: dict[str, torch.nn.Module] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
         """Return the JSON-safe part of the event."""

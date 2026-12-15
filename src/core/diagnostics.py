@@ -29,7 +29,14 @@ def fit_probe(z, s, steps, seed=0):
         loss = (net(x[i]) - y[i]).pow(2).mean()
         opt.zero_grad(); loss.backward(); opt.step(); sched.step()
     net.requires_grad_(False)
-    return lambda q: net((q - zm) / zs) * ss + sm
+    def readout(q):
+        return net((q - zm) / zs) * ss + sm
+
+    # The probe is deliberately kept on the same device as its calibration
+    # tensors. Consumers such as the Sobol monitor may evaluate it alongside a
+    # model living on another device, so expose the target device explicitly.
+    readout.device = z.device
+    return readout
 
 
 def r2(pred, target):

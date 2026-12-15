@@ -1,4 +1,4 @@
-"""Incremental descriptive and Sobol statistics for simulator studies."""
+"""Compatibility implementation for the original incremental screening API."""
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
@@ -22,13 +22,7 @@ def run_sobol_study(
     observer=None,
     checkpoint: Callable[[dict, dict], None] | None = None,
 ) -> dict:
-    """Run a batched pick-freeze study and emit cumulative statistics.
-
-    ``evaluate`` receives one parameter point and a deterministic sample seed.
-    It must return one scalar per state coordinate. For each Sobol sample, the
-    same seed is used for A, B, and every pick-freeze point, preserving common
-    random numbers across the sensitivity estimate.
-    """
+    """Run the historical incremental pseudo-random Sobol study."""
     if n_batches < 1 or batch_size < 2:
         raise ValueError("n_batches must be positive and batch_size must be at least 2")
     factor_names = tuple(factors)
@@ -64,12 +58,10 @@ def run_sobol_study(
                 _pick_freeze(sample_a, sample_b, factor_index)
                 for factor_index in range(len(factor_names))
             )
-            outputs = np.stack(
-                [
-                    _output(evaluate(dict(zip(factor_names, point)), seed + sample_index), dimension)
-                    for point in points
-                ]
-            )
+            outputs = np.stack([
+                _output(evaluate(dict(zip(factor_names, point)), seed + sample_index), dimension)
+                for point in points
+            ])
             batch_sobol.increment(outputs)
             cumulative_sobol.increment(outputs)
             batch_mean.increment(outputs[0])
@@ -98,8 +90,7 @@ def run_sobol_study(
         cumulative = record["statistics"]["cumulative"]
         sobol = record["sobol"]["cumulative"]
         log(
-            f"[sobol batch {record['batch']}/{n_batches}] "
-            f"samples={record['total_samples']} "
+            f"[sobol batch {record['batch']}/{n_batches}] samples={record['total_samples']} "
             f"mean={_format_values(cumulative['mean'])} "
             f"variance={_format_values(cumulative['variance'])} "
             f"S1={_format_matrix(sobol['first_order'], factor_names)} "
@@ -109,22 +100,19 @@ def run_sobol_study(
         if observer is not None:
             observer.on_batch(record, state_names=names, factor_names=factor_names)
         if checkpoint is not None:
-            checkpoint(
-                {
-                    "schema_version": 2,
-                    "mode": "sobol",
-                    "factors": {
-                        name: [float(bounds[index, 0]), float(bounds[index, 1])]
-                        for index, name in enumerate(factor_names)
-                    },
-                    "state_names": list(names),
-                    "n_batches": n_batches,
-                    "batch_size": batch_size,
-                    "n_samples": record["total_samples"],
-                    "batches": list(batches),
+            checkpoint({
+                "schema_version": 2,
+                "mode": "sobol",
+                "factors": {
+                    name: [float(bounds[index, 0]), float(bounds[index, 1])]
+                    for index, name in enumerate(factor_names)
                 },
-                record,
-            )
+                "state_names": list(names),
+                "n_batches": n_batches,
+                "batch_size": batch_size,
+                "n_samples": record["total_samples"],
+                "batches": list(batches),
+            }, record)
 
     return {
         "schema_version": 2,
@@ -154,7 +142,7 @@ def _pick_freeze(sample_a, sample_b, factor_index):
 def _output(value, dimension):
     output = np.asarray(value, dtype=np.float64)
     if output.ndim != 1 or output.size != dimension:
-        raise ValueError(f"Sobol evaluator returned shape {output.shape}, expected ({dimension},)")
+        raise ValueError(f"evaluator returned shape {output.shape}, expected ({dimension},)")
     return output
 
 
@@ -163,8 +151,7 @@ def _descriptive(mean, variance):
         "n": mean.get_iteration(),
         "mean": mean.get_stats().tolist(),
         "variance": variance.get_variance().tolist()
-        if variance.get_iteration() > 1
-        else [None] * variance.dimension,
+        if variance.get_iteration() > 1 else [None] * variance.dimension,
     }
 
 
@@ -180,10 +167,7 @@ def _sobol_values(sobol):
 
 def _finite_nested(values):
     array = np.asarray(values, dtype=np.float64)
-    return [
-        [float(value) if np.isfinite(value) else None for value in row]
-        for row in array
-    ]
+    return [[float(value) if np.isfinite(value) else None for value in row] for row in array]
 
 
 def _format_values(values):
@@ -193,11 +177,8 @@ def _format_values(values):
 def _format_matrix(matrix, factor_names):
     rows = []
     for row in matrix:
-        if row and any(value is not None for value in row):
-            rows.append("/".join(
-                f"{factor}={value:.4g}" if value is not None else f"{factor}=nan"
-                for factor, value in zip(factor_names, row)
-            ))
-        else:
-            rows.append("unavailable")
+        rows.append("/".join(
+            f"{factor}={value:.4g}" if value is not None else f"{factor}=nan"
+            for factor, value in zip(factor_names, row)
+        ) if row and any(value is not None for value in row) else "unavailable")
     return "[" + "; ".join(rows) + "]"

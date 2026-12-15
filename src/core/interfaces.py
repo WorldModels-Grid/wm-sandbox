@@ -22,6 +22,10 @@ class Simulator(ABC):
     @abstractmethod
     def step(self, s: np.ndarray, a: np.ndarray, eps: np.ndarray) -> np.ndarray: ...
 
+    def factor_bounds(self) -> dict[str, tuple[float, float]]:
+        """Return quantitative sampling bounds when a use case exposes them."""
+        raise NotImplementedError("this simulator does not expose Sobol factor bounds")
+
 
 class Encoder(nn.Module):
     """observation -> z. Attributs requis : dim (taille de z) et trainable."""
