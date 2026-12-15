@@ -9,6 +9,9 @@ individual counterfactuals, see [counterfactual.md](counterfactual.md).
 The analysis of representation sensitivity and latent-space structure is
 described in [Latent-space analysis](latent-analysis.md).
 
+The distinction between the available offline workflow and the planned online
+workflow is described in [Training modes](training.md).
+
 ## Counterfactual transport
 
 The pipeline estimates the effect of replacing the factual action with an
