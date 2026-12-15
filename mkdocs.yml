@@ -54,6 +54,7 @@ nav:
   - Home: index.md
   - Pipeline:
       - Overview: pipeline.md
+      - Latent-space analysis: latent-analysis.md
       - Individual counterfactuals: counterfactual.md
       - Local scheduler: scheduler.md
   - Use cases:

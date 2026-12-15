@@ -6,6 +6,9 @@ particular simulated world.
 For the full mathematical definitions and the distinction between mean and
 individual counterfactuals, see [counterfactual.md](counterfactual.md).
 
+The analysis of representation sensitivity and latent-space structure is
+described in [Latent-space analysis](latent-analysis.md).
+
 ## Counterfactual transport
 
 The pipeline estimates the effect of replacing the factual action with an
