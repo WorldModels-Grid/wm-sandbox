@@ -89,6 +89,16 @@ Sobol factors are quantitative intervals configured under `screening.sobol`.
 Categorical factors such as the simulator `law` are held fixed and reported in
 `excluded_factors`; they are not encoded as numeric Sobol variables.
 
+To monitor the learned pendulum during training with one fixed replicated
+quasi-random design, enable `monitoring.sobol` in
+`configs/config_pendulum.yaml`, then run the learned experiment normally:
+
+    uv run python experiments/run.py --usecase pendulum --encoder mlp --seeds 0
+
+The monitor writes checkpoint estimates to TensorBoard and to
+`artifacts/pendulum/runs/<run_id>/sobol/seed_<seed>.json`. The final
+seed-aggregated estimates are included in `summary.json`.
+
 ## Documentation
 
 The complete documentation is available online at
@@ -177,6 +187,22 @@ For learned runs, per-step training and validation metrics are stored in the
 `suivi` field of each per-seed JSON file and aggregated under `training` in
 `summary.json`. TensorBoard event files are written to
 `artifacts/<usecase>/runs/<run_id>/tensorboard/seed_<seed>/`.
+
+Each TensorBoard seed run also contains a `metadata` dashboard with the
+configuration, Git commit, device, seed, simulator details, and model
+hyperparameters. Training curves use the `training/<stage>/...` namespace;
+model parameter counts and weight histograms are under `model/`. Final
+validation results are summarized as Markdown tables under
+`final/validation_summary` and, when available, `final/latent_summary`; final
+latent figures are under `final/latent_space`, and final scalar metrics are
+shown under `final/summary`. The `aggregate` TensorBoard run shows their mean
+and standard deviation across seeds.
+
+The optional gradient observer can be enabled with `monitoring.gradients` in
+the pendulum configuration. It evaluates fixed validation points and writes
+local Jacobian summaries under `gradients/`, heatmaps under
+`gradient_heatmap/`, and per-seed records under
+`artifacts/pendulum/runs/<run_id>/gradients/seed_<seed>.json`.
 
 ## Local experiment scheduler
 
@@ -320,7 +346,7 @@ Open it with:
       metrics.py              relative-risk metrics
       reporting.py            artifact loading and tabular reporting
       screening.py            parameter-grid screening orchestration
-      sensitivity.py          batched descriptive and Sobol statistics
+      sensitivity/             Sobol designs, estimators, problems, monitors
     src/usecases/<name>/      simulator, data, encoders, screening, experiment
       pendulum/               reference pendulum implementation
       boat/                   reference boat implementation
@@ -358,7 +384,10 @@ To add a new use case:
 4. Add `src/usecases/<name>/screening.py` with a
    `screen(config, log=...)` function, an optional `sobol(config, ...)`
    function, and a `STATE_NAMES` declaration.
-5. Add its YAML path to the runner registries and add focused tests.
+5. If learned-model monitoring is needed, add
+   `src/usecases/<name>/monitoring.py` to construct a named `SobolProblem`
+   from the simulator and current model modules.
+6. Add its YAML path to the runner registries and add focused tests.
 
 The reusable core remains use-case agnostic: it enumerates parameter grids and
 converts scalar/vector metrics into labeled rows. Use-case modules own

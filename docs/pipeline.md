@@ -213,7 +213,15 @@ artifacts/<usecase>/runs/<run_id>/tensorboard/seed_<seed>/
 
 The events include training and validation losses, regularization terms,
 latent spread and rank diagnostics, probe scores, latent histograms, and
-validation embeddings. Start TensorBoard with:
+validation embeddings. They also expose a `metadata` dashboard containing the
+configuration, Git commit, device, seed, simulator details, and model
+hyperparameters. Model parameter counts and weight histograms are grouped
+under `model/`. Final validation errors and latent statistics are rendered as
+Markdown tables under `final/validation_summary` and
+`final/latent_summary`; the final latent figure is under
+`final/latent_space`, and final metrics are rendered under `final/summary`.
+The separate `aggregate` run contains mean, standard deviation, and seed count
+across the configured seeds. Start TensorBoard with:
 
 ```bash
 uv run tensorboard --logdir artifacts/pendulum/runs
@@ -224,7 +232,13 @@ TensorBoard is an experiment adapter; the core training engine only emits
 framework-neutral checkpoint events. JSON metrics remain available for reports
 and notebooks.
 
-<<<<<<< Updated upstream
+The pendulum also provides an optional `monitoring.gradients` observer. It
+computes local Jacobian summaries for `latent_delta` and `model_delta` on a
+fixed probe. Scalar tags are written under `gradients/`, heatmaps under
+`gradient_heatmap/`, and JSON records under the run's `gradients/` directory.
+This is a local differential analysis and complements the global Sobol study;
+it is disabled by default because it adds an autograd pass at each checkpoint.
+
 ### Local scheduler
 
 The repository also provides a lightweight local scheduler for serializing or
@@ -249,7 +263,6 @@ gives running jobs a grace period before forcefully terminating them.
 `start --once` drains the pending queue and exits.
 The queue is local to the scheduler process; the current implementation runs
 commands as subprocesses on the same host.
-=======
 ## Incremental Sobol screening
 
 In addition to the Cartesian screening grid, the generic screening command can
@@ -260,8 +273,10 @@ uv run python experiments/screen.py --usecase pendulum --sobol
 uv run python experiments/screen.py --usecase boat --sobol
 ```
 
-The study is implemented in
-[`src/core/sensitivity.py`](https://github.com/WorldModels-Grid/wm-sandbox/blob/main/src/core/sensitivity.py).
+The legacy simulator-only study is implemented in
+`src/core/sensitivity/legacy.py` and remains available through the same
+`run_sobol_study` API. It is useful for screening simulator parameters, but it
+does not monitor a learned model during training.
 For every sample, it draws two parameter vectors, `A` and `B`, uniformly from
 the configured factor intervals. It then evaluates the pick-freeze vectors
 
@@ -332,12 +347,54 @@ uv run tensorboard --logdir artifacts/pendulum/screening
 ```
 
 Use `--sobol-batches N` and `--sobol-batch-size N` to override the YAML
-settings from the command line. The current design samples independent
-uniform pseudo-random points; it uses an iterative Sobol estimator, but does
-not yet use a quasi-random Sobol sequence. Factors must be numeric intervals.
+settings from the command line. The legacy command samples independent
+uniform pseudo-random points. Learned training runs can instead use the fixed,
+replicated quasi-random monitor described below. Factors must be numeric intervals.
 Categorical quantities such as `law` are held fixed by the use case and listed
 as excluded in the output rather than being assigned arbitrary numeric codes.
->>>>>>> Stashed changes
+
+## Sobol monitoring during learned runs
+
+The pendulum monitor separates the Sobol design and estimators in
+`src/core/sensitivity/`, named responses in
+`src/usecases/pendulum/monitoring.py`, and TensorBoard/JSON sinks in
+`experiments/tracking.py`. It uses one fixed scrambled Saltelli design for a
+run, with independent scramblings used as replicates for confidence intervals.
+
+The default factor plan is `(theta, omega, a, a_alt, epsilon)`. A response
+that does not depend on a factor has a zero Sobol effect for that factor.
+State-space and latent responses are computed at every checkpoint; the
+state-space model responses use a readout fitted specifically for that
+checkpoint.
+
+Enable it in `configs/config_pendulum.yaml`:
+
+```yaml
+monitoring:
+  sobol:
+    enabled: true
+    n: 2048
+    replicates: 8
+    seed: 999
+    calibration_n: 2048
+    calibration_seed: 12345
+    readout_steps: 200
+    outputs: [truth_delta, latent_anatomy, floor_latent, residual]
+```
+
+Each checkpoint uses a fresh estimator on the same design. JSON records are
+written to `runs/<run_id>/sobol/seed_<seed>.json`, and seed-aggregated rows are
+stored under `sobol` in `summary.json`. For latent outputs, compare generalized
+Sobol indices and absolute latent-coordinate variances across seeds; individual
+latent coordinates may rotate between independently trained models. The
+monitor always adds `latent_state` to publish `Var(z_j)` alongside the latent
+increment responses. Optional final-state outputs include `model_delta`,
+`action_effect_truth`, and `action_effect_model`.
+
+At every checkpoint, a fresh readout is fitted on the fixed calibration set
+using the current encoder. The readout is frozen before evaluating the Sobol
+responses and its random state is restored afterwards, so monitoring does not
+change the training trajectory.
 
 ## Simulator screenings
 

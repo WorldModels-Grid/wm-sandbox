@@ -21,6 +21,31 @@ latent_dim: 4          # ignoré avec identity
 regularizer: sigreg    # sigreg | vicreg | none
 lambda_reg: 0.05
 seeds: [0, 1, 2]
+monitoring:
+  sobol:
+    enabled: true
+    n: 2048
+    replicates: 8
+    seed: 999
+    calibration_n: 2048
+    calibration_seed: 12345
+    readout_steps: 200
+    outputs:
+      - truth_delta
+      - model_delta
+      - latent_anatomy
+      - floor_latent
+      - residual
+      - action_effect_truth
+      - action_effect_model
+  gradients:
+    enabled: true
+    n_probe: 512
+    readout_steps: 200
+    readout_seed: 12345
+    outputs:
+      - latent_delta
+      - model_delta
 data:
   n_train: 20000
   n_val: 2000
@@ -29,6 +54,7 @@ data:
 train:
   batch: 256
   lr: 0.002
+  checkpoint_every: 500
   joint_steps: 4000
   predictor_steps: 8000
   readout_steps: 4000
