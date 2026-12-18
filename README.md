@@ -104,6 +104,11 @@ seed-aggregated estimates are included in `summary.json`.
 The complete documentation is available online at
 <https://worldmodels-grid.github.io/wm-sandbox/>.
 
+The [learning modes](docs/training.md) describe the available offline
+workflow and the planned online loop. The [sensitivity monitoring guide](docs/sensitivity.md)
+explains how to follow Sobol indices and gradients during pendulum training,
+and how to screen simulator parameters for both use cases.
+
 The generic pipeline, terminology, evaluation protocol, and artifact format
 are described in [docs/pipeline.md](docs/pipeline.md).
 
@@ -198,8 +203,8 @@ latent figures are under `final/latent_space`, and final scalar metrics are
 shown under `final/summary`. The `aggregate` TensorBoard run shows their mean
 and standard deviation across seeds.
 
-The optional gradient observer can be enabled with `monitoring.gradients` in
-the pendulum configuration. It evaluates fixed validation points and writes
+The gradient observer is enabled by `monitoring.gradients` in the default
+pendulum configuration. It evaluates a fixed calibration probe and writes
 local Jacobian summaries under `gradients/`, heatmaps under
 `gradient_heatmap/`, and per-seed records under
 `artifacts/pendulum/runs/<run_id>/gradients/seed_<seed>.json`.

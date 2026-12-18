@@ -1,13 +1,14 @@
-# Training modes
+# Offline and online learning
 
 The repository supports an offline training workflow. Data is generated before
-training, the learned models are fitted on this fixed dataset, and evaluation
-uses a separate validation set. An online workflow is a planned extension and
-is described here to make the intended distinction explicit.
+training, the learned models are fitted on this fixed dataset, and training is
+monitored on a separate validation set. Counterfactual quality is evaluated on
+an independent paired set. An online workflow is a planned extension and is
+described here to make the intended distinction explicit.
 
 ## Common workflow
 
-Both modes are organized around transition data:
+Both modes use transitions to train an encoder and a predictor:
 
 ```text
 state + action + hidden disturbance
@@ -25,20 +26,23 @@ state + action + hidden disturbance
 The encoder represents observations in the latent space. The predictor learns
 the latent transition associated with an action. Checkpoint observers can
 report losses, representation diagnostics, sensitivity analyses, and resource
-usage during training.
+usage during training. Today, these events come from the offline workflow.
 
 ## Offline learning
 
 Offline learning uses a dataset generated before the optimization starts.
-For the reference use cases, the simulator samples transitions and the
-resulting tensors are split into training and validation data.
+For the reference use cases, the simulator generates separate training and
+validation transition datasets.
 
-The learned workflow has two stages:
+With a trainable encoder, the learned workflow has two stages:
 
 1. joint pre-training of the encoder and predictor, including the selected
    latent-space regularizer;
 2. fitting of the predictor on the encoded transitions, with the encoder
    frozen.
+
+The second stage initializes a new predictor. The identity encoder is not
+trained, so its runs skip joint pre-training and begin with predictor fitting.
 
 Run an offline experiment with:
 
@@ -53,8 +57,8 @@ sizes, optimization steps, checkpoint frequency, seeds, and monitoring.
 
 The offline workflow is deterministic up to the configured random seeds and
 is well suited to comparing encoders, regularizers, latent dimensions, and
-simulator settings. Because the training data is fixed, validation metrics
-remain comparable throughout the run.
+simulator settings. The validation set is fixed, so metrics can be followed
+within each stage; the stages use different training objectives.
 
 ## Online learning
 
@@ -93,7 +97,7 @@ updated.
 |---|---|---|
 | Data | Fixed dataset | Transitions collected progressively |
 | Sampling | Dataset batches | Environment interaction and replay |
-| Model updates | After or alongside dataset generation | During data collection |
+| Model updates | After dataset generation | During data collection |
 | Validation | Fixed held-out dataset | Fixed probe plus periodic evaluation |
 | Reproducibility | Usually high with fixed seeds | Depends on the interaction trajectory |
 | Current status | Available | Planned |
@@ -115,6 +119,11 @@ Depending on the configuration, this includes JSON summaries, TensorBoard
 events, validation reports, latent-space figures, Sobol records, and gradient
 records. An online workflow should additionally record environment steps,
 gradient-update steps, replay-buffer statistics, and evaluation episodes.
+
+For the pendulum, [sensitivity monitoring](sensitivity.md) follows Sobol
+indices and local gradients through the offline checkpoints. Simulator Sobol
+screening is a separate analysis available for both use cases. The proposed
+online loop does not yet have monitoring or alerting implementation.
 
 ## Choosing a mode
 

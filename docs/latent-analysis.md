@@ -5,6 +5,9 @@ variation in the state, action, and hidden environmental disturbance. The
 analysis is concerned with sensitivity and representation structure. It is
 not a Bayesian estimate of neural-network parameter uncertainty.
 
+For commands, configuration, and artifact locations for both simulator and
+model studies, start with [Sensitivity analysis](sensitivity.md).
+
 ## What is analysed?
 
 The encoder maps an observed state to a latent representation:
@@ -98,7 +101,8 @@ configured factor ranges. The two analyses are complementary.
 The same Sobol design and calibration probe are reused at every checkpoint.
 Model-dependent responses are recomputed for the current encoder and
 predictor. For an MLP encoder, a readout from latent space to physical state
-is fitted at each checkpoint and frozen during the corresponding evaluation.
+is fitted at each checkpoint and frozen during the corresponding evaluation;
+the final evaluation uses the final fitted readout.
 The monitor preserves the random state of the training process, so observing
 the model does not change its training trajectory.
 

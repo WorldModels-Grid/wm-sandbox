@@ -52,11 +52,14 @@ extra_css:
   
 nav:
   - Home: index.md
-  - Pipeline:
-      - Overview: pipeline.md
-      - Training modes: training.md
-      - Latent-space analysis: latent-analysis.md
+  - Approach:
+      - Offline and online learning: training.md
       - Individual counterfactuals: counterfactual.md
+  - Monitoring and analysis:
+      - Sensitivity monitoring: sensitivity.md
+      - Latent-space interpretation: latent-analysis.md
+  - Reference:
+      - Pipeline and artifacts: pipeline.md
       - Local scheduler: scheduler.md
   - Use cases:
       - Pendulum: usecases/pendulum.md
